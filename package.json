@@ -30,6 +30,8 @@
       "!README.md",
       "!AGENTS.md",
       "!tools/**",
+      "!mobile/**",
+      "!.github/**",
       "!IniciarTunelVox.bat",
       "!*.log",
       "!test/**",

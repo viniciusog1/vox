@@ -1203,8 +1203,10 @@
 
   /* ================= VERSÃO WEB ================= */
   /* Só no app do Windows: túnel, link fixo, retransmissão, LoL Arena, bandeja, início com o Windows. */
-  :root[data-platform="web"] .desktop-only,
-  :root[data-platform="web"] [data-desktop-only] { display: none !important; }
+  /* .web-hidden: some só no navegador (o campo Servidor continua no app Android). */
+  :root:is([data-platform="web"], [data-platform="app"]) .desktop-only,
+  :root:is([data-platform="web"], [data-platform="app"]) [data-desktop-only],
+  :root[data-platform="web"] .web-hidden { display: none !important; }
   .web-insecure { color: var(--danger-text); margin-bottom: 10px; }
   .nav-toggle { display: none; }
   #nav-backdrop { display: none; }
@@ -1451,7 +1453,7 @@
     </div>
 
     <p id="web-insecure" class="server-hint web-insecure hidden">Este endereço não é seguro (http): o navegador bloqueia microfone e câmera. Use o endereço https do host (o link "Abrir para amigos").</p>
-    <div class="server-box desktop-only">
+    <div class="server-box web-hidden">
       <label for="server-url">Servidor</label>
       <div class="server-row">
         <input type="text" id="server-url" placeholder="http://127.0.0.1:3000 ou link fixo do host">

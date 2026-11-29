@@ -3,10 +3,15 @@
 // com data-platform="web" (e data-mobile="1" em telas de toque), para o CSS esconder
 // o que só existe no app do Windows (túnel, link fixo, retransmissão, bandeja, LoL Arena).
 // No Electron não faz nada.
+// No app Android (Capacitor) a página vem de dentro do app, não do host: data-platform="app",
+// window.VOX_APP e o campo Servidor continua na tela (aceita o endereço do túnel ou o link fixo).
 (function () {
   if (window.electronAPI) return;
   const root = document.documentElement;
-  root.dataset.platform = 'web';
+  const cap = window.Capacitor;
+  const native = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform());
+  root.dataset.platform = native ? 'app' : 'web';
+  window.VOX_APP = native;
   const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   if (touch) root.dataset.mobile = '1';
 
@@ -19,6 +24,18 @@
   }
   function writeLogins(all) {
     try { localStorage.setItem(LOGIN_KEY, JSON.stringify(all)); } catch (e) { /* modo privado */ }
+  }
+
+  // Versão no canto e nas Configurações: o app Android traz version.json (mobile/scripts/build-www.js).
+  function appVersion() {
+    if (!native) return null;
+    try {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', 'version.json', false);
+      xhr.send();
+      const v = JSON.parse(xhr.responseText).version;
+      return typeof v === 'string' ? { version: v, packaged: true } : null;
+    } catch (e) { return null; }
   }
 
   window.VOX_WEB = true;
@@ -75,7 +92,7 @@
       return true;
     },
 
-    appVersion: null,
+    appVersion: appVersion(),
     updateStatus: never,
     onUpdateStatus: noop,
     installUpdate: noop

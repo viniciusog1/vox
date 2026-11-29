@@ -38,5 +38,5 @@
 
   // Página servida por http fora do próprio PC: o navegador bloqueia microfone e câmera.
   const insecure = document.getElementById('web-insecure');
-  if (insecure && window.VOX_WEB && !window.isSecureContext) insecure.classList.remove('hidden');
+  if (insecure && window.VOX_WEB && !window.VOX_APP && !window.isSecureContext) insecure.classList.remove('hidden');
 })();

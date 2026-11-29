@@ -12,7 +12,8 @@ VoxIcons.hydrate();
 // O campo Servidor aceita o endereço direto ou o link fixo (Gist) do host.
 // O último usado fica salvo e volta ao abrir o app (connectTo troca sem recarregar a tela).
 // Na versão web (web-shim.js) a página vem do próprio host: o servidor é sempre a origem dela.
-const IS_WEB = !!window.VOX_WEB;
+// No app Android (VOX_APP) a página vem de dentro do app: escolhe o servidor como no Windows.
+const IS_WEB = !!window.VOX_WEB && !window.VOX_APP;
 const DEFAULT_SERVER = IS_WEB ? location.origin : 'http://127.0.0.1:3000';
 let SERVER_INPUT = IS_WEB ? DEFAULT_SERVER : (localStorage.getItem('vox-server-url') || DEFAULT_SERVER);
 let GIST_REF = VoxAddress.parseGistRef(SERVER_INPUT);
@@ -592,6 +593,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 
 /* ================= SERVIDOR ================= */
 serverUrlInput.value = SERVER_INPUT;
+if (window.VOX_APP) serverUrlInput.placeholder = 'Link fixo ou endereço https do host';
 
 function serverLabel() {
   return GIST_REF ? `Conectado pelo link fixo (${SERVER_URL})` : `Conectado: ${SERVER_URL}`;

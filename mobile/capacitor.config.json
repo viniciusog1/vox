@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.viniciusog1.vox",
+  "appName": "Vox",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
