@@ -81,15 +81,18 @@ Saída: `dist\Vox-Setup-<versão>.exe`, `.blockmap` e `latest.yml` (versão de `
 
 O código fica em `src/`, em três pastas:
 
-- `src/main/`: processo principal do Electron (janela, servidor Socket.io, túnel, link fixo, sessões, `preload.js`). `main.js` acha a raiz do projeto com `ROOT_DIR` (`src/main/../..`): dados de desenvolvimento, `assets/` e `tools/` continuam na raiz.
+- `src/main/`: processo principal do Electron (janela, bandeja, túnel, link fixo, atualização, `preload.js`; sessões e retransmissão também são usadas pelo servidor).
+- `src/server/`: o servidor do Vox (`vox-server.js`), o mesmo no app do Windows e na nuvem, e `cli.js` para rodá-lo sem o Electron (`npm run server`). `main.js` acha a raiz do projeto com `ROOT_DIR` (`src/main/../..`): dados de desenvolvimento, `assets/` e `tools/` continuam na raiz.
 - `src/renderer/`: a tela (`index.html` + `renderer.js`) e módulos que só rodam no navegador; `vendor/` tem o Socket.io do cliente.
 - `src/shared/`: regras puras usadas por `main.js`, pelo `index.html` (carregadas com `../shared/…`) e pelos testes.
 
-Na raiz ficam só `assets/`, `build/`, `docs/`, `mobile/`, `pages/`, `scripts/`, `src/`, `test/`, `package.json`, os `.md` e os dados de desenvolvimento (fora do Git).
+Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, `scripts/`, `src/`, `test/`, `package.json`, os `.md` e os dados de desenvolvimento (fora do Git).
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| `src/main/main.js` | Processo principal: cópia única dos dados do antigo Concord (`migrateLegacyUserData`), janela, permissões, servidor Socket.io, autenticação, presença, membros do servidor (`buildServerMembers`), salas, servidores e amigos (permissões `roomAudience`, `canSeeRoom`, `canUseText`, `canUseVoice`; `evictFromRooms`, `deleteRoomData`), mensagens, retenção, `desktopCapturer` e seletor de tela, fila de música por sala de voz (`musicByRoom`) e o `Referer` injetado nas requisições do YouTube. |
+| `src/main/main.js` | Processo principal do Electron: cópia única dos dados do antigo Concord (`migrateLegacyUserData`), pasta de dados, retransmissão com segredos cifrados por `safeStorage`, janela, permissões, `desktopCapturer` e seletor de tela, bandeja, início com o Windows, atualização, túnel, link fixo, LoL Arena (captura) e o `Referer` injetado nas requisições do YouTube. Sobe o servidor com `createVoxServer({ dataDir, rootDir, relay })` na porta 3000. |
+| `src/server/vox-server.js` | O servidor do Vox, sem nada do Electron: `createVoxServer({ dataDir, rootDir, relay, log })` → `{ server, listen(port, host), close(), sendIceServers }`. Dados em JSON (`users.json`, `messages.json`, `servers.json`, …), autenticação, presença, membros (`buildServerMembers`), salas, servidores e amigos (`roomAudience`, `canSeeRoom`, `canUseText`, `canUseVoice`; `evictFromRooms`, `deleteRoomData`), mensagens, retenção, música (`musicByRoom`), soundboard, eventos do LoL Arena, rotas `/uploads`, `/avatars`, `/soundboard` e o site (`web-app.js`). Timers registrados em `every` para `close()` parar tudo. Usado por `main.js` e `cli.js`. |
+| `src/server/cli.js` | Servidor sozinho (`npm run server`, nuvem/VPS): `VOX_DATA_DIR` (padrão `./dados`, fora do Git e do instalador), `PORT` (3000), `HOST` (0.0.0.0); TURN por `VOX_CF_TURN_KEY_ID` + `VOX_CF_TURN_API_TOKEN` (Cloudflare) ou `VOX_TURN_URLS` + `VOX_TURN_USERNAME` + `VOX_TURN_CREDENTIAL`; segredos do TURN em `retransmissao.json` sem cifra (proteger a pasta). Desliga limpo com SIGTERM/SIGINT. |
 | `src/renderer/renderer.js` | Interface e lógica do cliente: login, barra de servidores, coluna de canais montada pelo código (`renderSidebar`), painel de amigos e conversas diretas, chat, WebRTC, estado da conexão e ping por pessoa, grade de tiles (`layoutTiles`), câmera/microfone, compartilhamento de tela, música, status, membros, configurações em abas. |
 | `src/main/web-app.js` | Versão web: `createWebApp(ROOT_DIR)` entrega a interface pelo mesmo servidor HTTP da porta 3000 (depois de `/uploads`, `/avatars`, `/soundboard`). `/` → `src/renderer`, `/shared/` → `src/shared`, `/assets/` → `assets` (só `svg`/`png`), espelhando os caminhos relativos do `index.html`. `resolveWebFile` recusa `..`, nomes com ponto no começo e extensões fora da lista; `Cache-Control: no-cache`. Testado em `test/web-app.test.js`. |
 | `src/renderer/web-shim.js` | Primeiro script do `index.html`. Sem `window.electronAPI` (navegador), cria um substituto: recursos do host (túnel, link fixo, retransmissão, LoL Arena, atualização, início com o Windows) devolvem promessas que nunca resolvem (a tela não recebe status); login mantido em `localStorage['vox-web-login']` (sem cifra), seletor de tela nativo do navegador; pede permissão de notificação no primeiro toque. Marca `data-platform="web"` (e `data-mobile="1"` em tela de toque) e `window.VOX_WEB`. No Electron não faz nada. |
@@ -148,13 +151,12 @@ Na raiz ficam só `assets/`, `build/`, `docs/`, `mobile/`, `pages/`, `scripts/`,
 
 ## 4. Arquitetura
 
-### Processo principal (`main.js`)
+### Processo principal (`main.js`) e servidor (`src/server/vox-server.js`)
 
-- Cria a `BrowserWindow` e carrega `index.html`.
-- Configura permissões de câmera, microfone, tela e clipboard.
-- Inicia `http.createServer()` + `new Server(server, { cors: { origin: '*' } })`.
-- Escuta em `0.0.0.0:3000` para permitir acesso pela rede local.
-- Mantém em memória:
+- `main.js` cria a `BrowserWindow`, carrega `index.html` e configura permissões de câmera, microfone, tela e clipboard.
+- O servidor (`createVoxServer`) monta `http.createServer()` + `new Server(server, { cors: { origin: '*' } })`; no app do Windows escuta em `0.0.0.0:3000` (rede local). É o mesmo código do servidor sozinho (`npm run server`): mudança no servidor vale para os dois.
+- **Medido** (separação do servidor): `npm test` inclui `vox-server.test.js`, que sobe o servidor em Node puro, cadastra e entra por Socket.io real, reinicia na mesma pasta e confere que a sessão continua; `npm run server` com pasta vazia na porta 3100: cadastro, Casa dos Amigos criada, mensagem gravada em `messages.json` e entrada na voz pelo site. App do Windows abre normalmente com o servidor separado (testado com a porta 3000 ocupada; o servidor em si foi testado em Node).
+- O servidor mantém em memória:
   - `authenticated`: `socket.id -> username`;
   - `roomUsers`: `voiceRoom -> Map(socket.id -> { username, muted, status, sharing, voiceFx })`, só para canais de voz (ids de canal são únicos entre servidores);
   - `socket.data.textRoom` e `socket.data.voiceRoom`: canal de texto e de voz atuais do socket (`null` quando não há);

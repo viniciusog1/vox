@@ -1,0 +1,25 @@
+[Unit]
+Description=Servidor do Vox
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=vox
+WorkingDirectory=/opt/vox
+Environment=NODE_ENV=production
+Environment=VOX_DATA_DIR=/var/lib/vox
+Environment=PORT=3000
+Environment=HOST=127.0.0.1
+EnvironmentFile=-/etc/vox.env
+ExecStart=/usr/bin/node src/server/cli.js
+Restart=always
+RestartSec=3
+MemoryMax=450M
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vox
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

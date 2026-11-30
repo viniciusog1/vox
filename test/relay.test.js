@@ -142,6 +142,8 @@ test('renderer usa a lista do host, mostra a rota e o host só manda para quem e
   assert.match(js, /socket\.on\('ice-servers'/);
   assert.match(js, /setConfiguration/);
   assert.match(js, /retransmitido/);
-  const main = src('main', 'main.js');
-  assert.match(main.slice(main.indexOf('function signIn'), main.indexOf('function signIn') + 600), /sendIceServers\(socket\)/);
+  const server = src('server', 'vox-server.js');
+  assert.match(server.slice(server.indexOf('function signIn'), server.indexOf('function signIn') + 600), /sendIceServers\(socket\)/);
+  // Trocar a retransmissão nas Configurações do Windows reenvia a lista a quem está conectado.
+  assert.match(src('main', 'main.js'), /vox\.sendIceServers\(\)/);
 });
