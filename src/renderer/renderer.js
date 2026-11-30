@@ -795,7 +795,37 @@ async function restoreLogin() {
 authOther.addEventListener('click', () => showLoginForm('', ''));
 loadSavedLogin();
 
+/* ---------- Página fixa (versão web) ---------- */
+// Quem chega pela página fixa do GitHub Pages vem com ?fixo=<dono>/<id do Gist>. Se o servidor
+// sumir por 20 s (o túnel do host reabriu com outro endereço), volta para a página fixa, que lê
+// o endereço novo no Gist; ?de= diz a ela qual endereço parou, para não voltar para ele.
+const SITE_REF_KEY = 'vox-site-ref';
+const SITE_RETURN_MS = 20000;
+let siteRef = null;
+let siteReturnTimer = null;
+if (IS_WEB) {
+  const fromUrl = new URLSearchParams(location.search).get('fixo');
+  siteRef = VoxAddress.siteRef(fromUrl);
+  try {
+    if (siteRef) localStorage.setItem(SITE_REF_KEY, fromUrl);
+    else siteRef = VoxAddress.siteRef(localStorage.getItem(SITE_REF_KEY));
+  } catch (e) { /* sem armazenamento */ }
+  if (fromUrl !== null) history.replaceState(null, '', location.pathname + location.hash);
+}
+function armSiteReturn() {
+  if (!siteRef || siteReturnTimer) return;
+  siteReturnTimer = setTimeout(() => {
+    const link = VoxAddress.siteLink(siteRef.owner, siteRef.id);
+    if (link) location.replace(link.replace('#', `?de=${encodeURIComponent(location.origin)}#`));
+  }, SITE_RETURN_MS);
+}
+function cancelSiteReturn() {
+  clearTimeout(siteReturnTimer);
+  siteReturnTimer = null;
+}
+
 socket.on('connect', () => {
+  cancelSiteReturn();
   serverStatus.textContent = serverLabel();
   serverStatus.style.color = 'var(--ok-text)';
   if (currentUser && sessionToken) resumeSession();
@@ -808,6 +838,7 @@ socket.on('connect_error', () => {
   serverStatus.style.color = 'var(--danger-text)';
   // O túnel do host pode ter reaberto com outro endereço: relê o link fixo.
   refreshServerAddress(false);
+  armSiteReturn();
 });
 socket.on('disconnect', () => {
   serverStatus.textContent = 'Desconectado do servidor.';
@@ -816,6 +847,7 @@ socket.on('disconnect', () => {
   resetMusic();
   // Logado: o Socket.io tenta reconectar sozinho; a chamada P2P segue enquanto der.
   if (currentUser) connBanner.classList.remove('hidden');
+  armSiteReturn();
 });
 
 /* ================= RECONEXÃO ================= */
@@ -3152,7 +3184,14 @@ const addressConnectBtn = document.getElementById('address-connect');
 const addressError = document.getElementById('address-error');
 const addressLinkInput = document.getElementById('address-link');
 const addressStateEl = document.getElementById('address-state');
+const addressSiteInput = document.getElementById('address-site');
 let addressState = null;
+
+// Link do Gist → link da página fixa (GitHub Pages) para quem usa o navegador.
+function siteLinkOf(gistLink) {
+  const ref = VoxAddress.parseGistRef(gistLink);
+  return ref ? VoxAddress.siteLink(ref.owner, ref.id) : null;
+}
 
 function formatTime(ms) {
   return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -3169,6 +3208,7 @@ function renderAddress(s) {
   addressToken.disabled = !local;
   addressConnectBtn.disabled = !local;
   addressLinkInput.value = addressState.link || '';
+  addressSiteInput.value = siteLinkOf(addressState.link) || '';
   const p = addressState.publish || { state: 'idle' };
   const labels = {
     idle: 'Esperando o túnel abrir para gravar o endereço.',
@@ -3212,6 +3252,15 @@ document.getElementById('address-copy').addEventListener('click', async () => {
     showToast('Link fixo copiado. Seu amigo cola no campo Servidor do login.');
   } catch (e) {
     addressLinkInput.select();
+  }
+});
+document.getElementById('address-site-copy').addEventListener('click', async () => {
+  if (!addressSiteInput.value) return;
+  try {
+    await navigator.clipboard.writeText(addressSiteInput.value);
+    showToast('Link do site copiado. Seu amigo abre no navegador do celular ou do PC.');
+  } catch (e) {
+    addressSiteInput.select();
   }
 });
 document.getElementById('address-disconnect').addEventListener('click', async () => {

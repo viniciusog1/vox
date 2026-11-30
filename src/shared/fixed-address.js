@@ -89,14 +89,46 @@
     return list.find((g) => g && g.files && g.files[GIST_FILE] && ID_RE.test(String(g.id || ''))) || null;
   }
 
+  // Página fixa (GitHub Pages) para quem usa o navegador: lê o Gist e leva ao endereço atual
+  // do túnel, que é https (o navegador só libera microfone e câmera em https). O Gist vai depois
+  // do #: não é enviado ao GitHub Pages e não fica no repositório.
+  const SITE_PAGE = 'https://viniciusog1.github.io/vox/';
+
+  // "#dono/id", "dono/id" ou só o id → { owner, id }, ou null.
+  function siteRef(text) {
+    const s = String(text || '').trim().replace(/^#/, '');
+    if (!s || s.includes('..')) return null;
+    return parseGistRef(ID_RE.test(s) ? s : 'gist.github.com/' + s);
+  }
+
+  function siteLink(owner, id) {
+    if (!ID_RE.test(String(id || ''))) return null;
+    return SITE_PAGE + '#' + (owner && OWNER_RE.test(owner) ? `${owner}/${id}` : id);
+  }
+
+  // Endereço do host para onde a página fixa leva; ?fixo= diz ao site como voltar
+  // para a página fixa quando o túnel reabrir com outro endereço.
+  function siteTarget(url, ref) {
+    const server = cleanServerUrl(url);
+    if (!server || !ref || !ID_RE.test(String(ref.id || ''))) return null;
+    const value = ref.owner ? `${ref.owner}/${ref.id}` : ref.id;
+    return `${server}/?fixo=${encodeURIComponent(value)}`;
+  }
+
+  function sameServer(a, b) {
+    const x = cleanServerUrl(a);
+    return !!x && x === cleanServerUrl(b);
+  }
+
   // Formato de token do GitHub: clássico (ghp_) ou granular (github_pat_).
   function looksLikeToken(token) {
     return /^(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/.test(String(token || '').trim());
   }
 
   const api = {
-    GIST_FILE, GIST_DESCRIPTION, TOKEN_PAGE,
+    GIST_FILE, GIST_DESCRIPTION, TOKEN_PAGE, SITE_PAGE,
     parseGistRef, gistLink, apiUrl, rawUrl, cleanServerUrl,
+    siteRef, siteLink, siteTarget, sameServer,
     buildPayload, readPayloadText, readGistResponse, ownerOf, findVoxGist, looksLikeToken
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

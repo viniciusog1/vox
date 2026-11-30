@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0d0f13">
+<title>Vox</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<!-- Página fixa do Vox para o navegador (GitHub Pages). O link do host é
+     https://viniciusog1.github.io/vox/#<dono>/<id do Gist>: a página lê o Gist do link fixo e
+     leva ao endereço https atual do túnel do host. Com ?instalar ela espera, para a pessoa
+     adicionar o ícone à tela inicial (o ícone abre esta página, que nunca muda). -->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: 24px; background: #0d0f13; color: #e9ecf1;
+    font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  .logo { width: 72px; height: 72px; }
+  h1 { margin: 10px 0 18px; font-size: 30px; }
+  #status { margin: 0 0 18px; color: #c3cad6; min-height: 3em; }
+  #status.error { color: #ff8a8c; }
+  .spinner {
+    width: 28px; height: 28px; margin: 0 auto 14px; border-radius: 50%;
+    border: 3px solid #2a3140; border-top-color: #7b8cff; animation: spin 1s linear infinite;
+  }
+  .hidden { display: none !important; }
+  button {
+    height: 46px; padding: 0 22px; border: none; border-radius: 10px; cursor: pointer;
+    background: #5865f2; color: #fff; font: inherit; font-weight: 700;
+  }
+  button.secondary { background: #1b202b; color: #e9ecf1; }
+  .actions { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  #install { text-align: left; background: #141821; border: 1px solid #2a3140; border-radius: 12px; padding: 14px 18px; margin: 0 0 18px; }
+  #install ol { margin: 6px 0 0; padding-left: 20px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="icon.svg" alt="">
+  <h1>Vox</h1>
+  <div id="spinner" class="spinner"></div>
+  <p id="status" role="status" aria-live="polite">Procurando o servidor do Vox…</p>
+  <div id="install" class="hidden">
+    <b>Para ter o Vox como um app:</b>
+    <ol>
+      <li>Android: menu <b>⋮</b> do navegador → <b>Adicionar à tela inicial</b>.</li>
+      <li>iPhone: <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>.</li>
+    </ol>
+    O ícone abre esta página, que sempre acha o endereço atual do host.
+  </div>
+  <div class="actions">
+    <button type="button" id="open" class="hidden">Abrir o Vox</button>
+    <button type="button" id="retry" class="secondary hidden">Tentar agora</button>
+  </div>
+</main>
+<script src="fixed-address.js"></script>
+<script>
+(function () {
+  const REF_KEY = 'vox-site-ref';
+  const RETRY_MS = 10000;
+  const statusEl = document.getElementById('status');
+  const spinner = document.getElementById('spinner');
+  const openBtn = document.getElementById('open');
+  const retryBtn = document.getElementById('retry');
+  const params = new URLSearchParams(location.search);
+  const installMode = params.has('instalar');
+  // O site do host volta para cá com ?de=<endereço> quando perde o servidor: se o Gist ainda
+  // tiver esse endereço, o túnel não reabriu e não adianta voltar para lá.
+  const failedServer = params.get('de');
+  let timer = null;
+  let target = null;
+
+  function show(text, error) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle('error', !!error);
+  }
+
+  // Link novo (#dono/id) fica guardado: o ícone da tela inicial abre a página sem o #.
+  let ref = VoxAddress.siteRef(location.hash);
+  try {
+    if (ref) localStorage.setItem(REF_KEY, location.hash.slice(1));
+    else ref = VoxAddress.siteRef(localStorage.getItem(REF_KEY));
+  } catch (e) { /* navegador sem armazenamento: vale só o # */ }
+
+  async function fetchWithTimeout(url) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try { return await fetch(url, { cache: 'no-store', signal: ctrl.signal }); } finally { clearTimeout(t); }
+  }
+
+  async function readAddress() {
+    try {
+      const res = await fetchWithTimeout(VoxAddress.apiUrl(ref.id));
+      if (res.ok) {
+        const url = VoxAddress.readGistResponse(await res.json());
+        if (url) return url;
+      }
+    } catch (e) { /* tenta o link raw */ }
+    const raw = VoxAddress.rawUrl(ref.owner, ref.id, Date.now());
+    if (!raw) return null;
+    try {
+      const res = await fetchWithTimeout(raw);
+      if (res.ok) return VoxAddress.readPayloadText(await res.text());
+    } catch (e) { /* sem internet */ }
+    return null;
+  }
+
+  // O servidor voltou? (queda da internet de quem usa, não do túnel.) O Socket.io do host
+  // responde com CORS liberado; túnel fechado dá erro ou 5xx do Cloudflare.
+  async function answers(url) {
+    try {
+      const res = await fetchWithTimeout(url + '/socket.io/?EIO=4&transport=polling&t=' + Date.now());
+      return res.ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function go() {
+    if (target) location.replace(target);
+  }
+
+  function retryLater() {
+    clearTimeout(timer);
+    timer = setTimeout(find, RETRY_MS);
+    retryBtn.classList.remove('hidden');
+  }
+
+  async function find() {
+    clearTimeout(timer);
+    spinner.classList.remove('hidden');
+    retryBtn.classList.add('hidden');
+    show('Procurando o servidor do Vox…');
+    const url = await readAddress();
+    spinner.classList.add('hidden');
+    if (!url) {
+      show('Não foi possível ler o endereço do servidor. Confira a internet; tentando de novo…', true);
+      retryLater();
+      return;
+    }
+    target = VoxAddress.siteTarget(url, ref);
+    // Só leva quando o servidor responde: endereço novo do túnel leva até 1 minuto para
+    // existir no DNS, e uma página de erro do navegador não teria como voltar para cá.
+    if (!await answers(url)) {
+      show(failedServer && VoxAddress.sameServer(url, failedServer)
+        ? 'O servidor não respondeu. O PC do host pode estar desligado ou com o túnel reabrindo; tentando de novo…'
+        : 'Servidor encontrado, esperando ele responder (um endereço novo leva até 1 minuto)…', true);
+      openBtn.textContent = 'Abrir mesmo assim';
+      openBtn.classList.remove('hidden');
+      retryLater();
+      return;
+    }
+    if (installMode) {
+      show('Servidor encontrado.');
+      openBtn.classList.remove('hidden');
+      return;
+    }
+    show('Abrindo o Vox…');
+    go();
+  }
+
+  openBtn.addEventListener('click', go);
+  retryBtn.addEventListener('click', find);
+
+  if (!ref) {
+    spinner.classList.add('hidden');
+    show('Este link está incompleto. Peça ao host do Vox o link do site (Configurações → Servidor → Link fixo).', true);
+    return;
+  }
+  if (installMode) document.getElementById('install').classList.remove('hidden');
+  find();
+})();
+</script>
+</body>
+</html>

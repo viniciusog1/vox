@@ -176,3 +176,36 @@ test('sem link conectado, publicar não chama o GitHub', async () => {
   assert.equal(pub.status().connected, false);
   assert.equal(pub.setAutoTunnel(true).autoTunnel, true);
 });
+
+test('link do site: página fixa com o Gist depois do #', () => {
+  assert.equal(addr.SITE_PAGE, 'https://viniciusog1.github.io/vox/');
+  assert.equal(addr.siteLink('viniciusog1', 'e93e05ed683540098fb31ad6862aa632'),
+    'https://viniciusog1.github.io/vox/#viniciusog1/e93e05ed683540098fb31ad6862aa632');
+  assert.equal(addr.siteLink(null, 'e93e05ed683540098fb31ad6862aa632'),
+    'https://viniciusog1.github.io/vox/#e93e05ed683540098fb31ad6862aa632');
+  assert.equal(addr.siteLink('a', 'nao-e-id'), null);
+});
+
+test('referência do site: aceita dono/id, só o id, com ou sem #', () => {
+  const ref = { owner: 'viniciusog1', id: 'e93e05ed683540098fb31ad6862aa632' };
+  assert.deepEqual(addr.siteRef('#viniciusog1/e93e05ed683540098fb31ad6862aa632'), ref);
+  assert.deepEqual(addr.siteRef('viniciusog1/E93E05ED683540098FB31AD6862AA632'), ref);
+  assert.deepEqual(addr.siteRef('#e93e05ed683540098fb31ad6862aa632'), { owner: null, id: ref.id });
+  for (const bad of ['', '#', '#abc', 'https://exemplo.com', '#dono/id/extra/../x', null]) {
+    assert.equal(addr.siteRef(bad), null, String(bad));
+  }
+});
+
+test('destino no host: endereço do túnel com o link fixo para voltar', () => {
+  const ref = { owner: 'viniciusog1', id: 'e93e05ed683540098fb31ad6862aa632' };
+  assert.equal(addr.siteTarget('https://abc-def.trycloudflare.com/', ref),
+    'https://abc-def.trycloudflare.com/?fixo=viniciusog1%2Fe93e05ed683540098fb31ad6862aa632');
+  assert.equal(addr.siteTarget('javascript:alert(1)', ref), null);
+  assert.equal(addr.siteTarget('https://abc.trycloudflare.com', null), null);
+});
+
+test('mesmo servidor: compara só a origem, sem barra nem maiúsculas', () => {
+  assert.equal(addr.sameServer('https://ABC.trycloudflare.com/', 'https://abc.trycloudflare.com'), true);
+  assert.equal(addr.sameServer('https://abc.trycloudflare.com', 'https://xyz.trycloudflare.com'), false);
+  assert.equal(addr.sameServer('', ''), false);
+});
