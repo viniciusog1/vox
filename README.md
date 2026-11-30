@@ -157,6 +157,9 @@ O Vox grava o endereço atual do túnel num **Gist secreto** do GitHub do host (
 2. 📋 Cole o token, clique em **Conectar** e depois em **Copiar** para pegar o link fixo (`https://gist.github.com/…`).
 3. 🧑‍🤝‍🧑 **Amigo:** cola o link fixo no campo **Servidor** do login, **uma única vez**.
 
+> [!NOTE]
+> O link do site (para quem usa o navegador) vem de uma página do GitHub Pages deste repositório. Quem publica o Vox precisa ligar uma vez: **Settings → Pages → Source: GitHub Actions** no GitHub; o workflow *Página fixa* publica a página a cada mudança no `main`.
+
 Com o link fixo, o túnel abre sozinho junto com o Vox (dá para desligar em *Abrir para amigos sempre que o Vox iniciar*). Se o túnel reabrir com outro endereço, o Vox dos amigos acha o novo e reconecta sozinho, em cerca de 1 minuto. O token fica guardado cifrado pelo Windows neste PC.
 
 ### 📱 Pelo navegador ou celular (sem instalar)
@@ -167,7 +170,7 @@ O Vox do host também serve o Vox pelo navegador: é só abrir o **endereço do 
 - 📲 No celular, a tela vira uma coluna: **☰** abre servidores e canais, o ícone de pessoas abre Membros. Para virar um ícone na tela inicial: menu do navegador → **Adicionar à tela inicial** (Android) ou **Compartilhar → Adicionar à Tela de Início** (iPhone).
 - 🔒 Precisa ser o endereço **https** do túnel: pelo `http://192.168…` da rede local o navegador bloqueia microfone e câmera (só o próprio PC do host pode usar `http://127.0.0.1:3000`).
 - 🖥️ Compartilhar a tela só funciona no navegador do computador (celulares não deixam).
-- ⚠️ O **link fixo** (Gist) só funciona no app do Windows: no navegador, use o endereço atual do túnel.
+- 🔗 Com o **link fixo** ligado, mande o **link do site** (Configurações → Servidor, abaixo do link fixo): `https://viniciusog1.github.io/vox/#…`. Ele nunca muda, sempre abre o endereço **https** atual do túnel (o microfone funciona) e, se o túnel reabrir com outro endereço, o site volta sozinho por ele e acha o novo. Para o ícone na tela inicial, abra o link com `?instalar` antes do `#` (`…/vox/?instalar#…`) e adicione por essa página. Ao trocar de endereço é preciso entrar de novo na conta (o navegador guarda o login por endereço).
 - 🪟 Ficam só no app do Windows: abrir o túnel, link fixo, retransmissão, bandeja, iniciar com o Windows e os prints do LoL Arena.
 
 ### 🤖 App Android

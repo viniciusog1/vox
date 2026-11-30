@@ -1,0 +1,46 @@
+# Publica a página fixa do Vox (pages/) no GitHub Pages: https://viniciusog1.github.io/vox/
+# Grátis em repositório público. Uma vez só, no GitHub: Settings → Pages → Source: GitHub Actions.
+# A página não guarda nenhum endereço: o Gist do host vai no link (depois do #).
+name: Página fixa
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pages/**'
+      - 'src/shared/fixed-address.js'
+      - 'assets/icon.svg'
+      - 'assets/icon.png'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Montar a página
+        run: |
+          mkdir -p _site
+          cp pages/index.html pages/manifest.webmanifest _site/
+          cp src/shared/fixed-address.js assets/icon.svg assets/icon.png _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
