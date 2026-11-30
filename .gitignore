@@ -17,6 +17,8 @@ soundboard.json
 soundboard/
 uploads/
 avatars/
+# Pasta padrão do servidor sozinho (npm run server)
+dados/
 
 # Logs
 *.log

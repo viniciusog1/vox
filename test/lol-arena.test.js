@@ -172,15 +172,17 @@ test('ligado e recorte ficam guardados', async (t) => {
 
 test('encaixe: host guarda no canal temporário e apaga avisando; cliente manda o print', () => {
   const src = (...p) => fs.readFileSync(path.join(__dirname, '..', 'src', ...p), 'utf8').replace(/\r\n/g, '\n');
+  // Eventos e retenção ficam no servidor (o mesmo da nuvem); captura e atalho, no app do Windows.
+  const server = src('server', 'vox-server.js');
   const main = src('main', 'main.js');
-  assert.match(main, /socket\.on\('arena-shot'/);
-  assert.match(main, /socket\.on\('arena-channel'/);
+  assert.match(server, /socket\.on\('arena-shot'/);
+  assert.match(server, /socket\.on\('arena-channel'/);
   // print mandado nunca sai da área de trabalho: só o Testar recorte aceita a tela
   assert.match(main, /if \(!game && !allowScreen\) throw/);
   assert.match(main, /arenaCapture\(arenaWatcher\.status\(\)\.crop, \{ allowScreen: true \}\)/);
   assert.match(main, /capture: arenaCapture,/);
-  assert.match(main, /arena\.retentionMs\(/);
-  assert.match(main, /'message-deleted'/);
+  assert.match(server, /arena\.retentionMs\(/);
+  assert.match(server, /'message-deleted'/);
   assert.match(main, /globalShortcut\.register\(/);
   const js = src('renderer', 'renderer.js');
   assert.match(js, /onArenaShot\(/);

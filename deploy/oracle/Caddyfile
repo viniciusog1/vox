@@ -1,0 +1,6 @@
+# HTTPS do Vox com o Caddy (certificado Let's Encrypt automático).
+# Troque o nome pelo do seu IP: 163.176.78.237 → 163-176-78-237.sslip.io (grátis, sem domínio).
+163-176-78-237.sslip.io {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}

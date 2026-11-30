@@ -254,6 +254,20 @@ npm run dist
 
 Sai em `dist/`: `Vox-Setup-<versão>.exe`, `.blockmap` e `latest.yml`.
 
+### ☁️ Servidor sem o app (nuvem ou outro PC)
+
+O servidor do Vox também roda sozinho, sem a janela, para ficar no ar 24/7 numa máquina na nuvem (por exemplo, a Always Free da Oracle):
+
+```bash
+npm ci --omit=dev
+VOX_DATA_DIR=/srv/vox PORT=3000 npm run server
+```
+
+- 📁 `VOX_DATA_DIR`: onde ficam contas, mensagens e arquivos (padrão: `./dados`). Faça backup dessa pasta.
+- 🔁 Retransmissão (TURN), opcional: `VOX_CF_TURN_KEY_ID` e `VOX_CF_TURN_API_TOKEN` (Cloudflare) ou `VOX_TURN_URLS`, `VOX_TURN_USERNAME` e `VOX_TURN_CREDENTIAL`.
+- 🔒 Para o navegador liberar o microfone, o endereço precisa ser **https**: ponha um proxy com certificado (Caddy, por exemplo) ou um túnel na frente.
+- ☁️ Passo a passo de como ele foi posto na Oracle Cloud Always Free (máquina, portas, serviço, HTTPS e migração dos dados): [`deploy/oracle/LEIAME.md`](deploy/oracle/LEIAME.md).
+
 ### 🚀 Publicar uma versão
 
 1. 🔢 Suba `version` em `package.json` e rode `npm run dist`.
