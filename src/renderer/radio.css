@@ -292,3 +292,56 @@
   :root[data-theme="radio"] :is(.rd-needle, .rd-front-needle) { transition: none; }
 }
 :root[data-theme="radio"][data-reduce-motion="1"] :is(.rd-needle, .rd-front-needle) { transition: none; }
+
+/* Celular (até 760 px, igual ao mobile.css): o gabinete de três colunas não cabe. O visor fica
+   numa faixa no alto e o resto volta a uma coluna, com servidores, canais e membros nas gavetas
+   do mobile.css. As regras do tema são mais fortes que as do mobile.css, por isso a disposição
+   é desfeita aqui. */
+@media (max-width: 760px) {
+  :root[data-theme="radio"] {
+    & #app, & #app:has(#voice-connection:not(.hidden)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 0; }
+    & #rd-dial { grid-column: 1; grid-row: 1; gap: 10px; padding: 6px 10px; padding-top: calc(6px + env(safe-area-inset-top)); }
+    & .rd-glass { height: 54px; border-width: 2px; }
+    & .rd-station { flex-basis: 116px; padding: 6px 4px 0 28px; gap: 3px; font-size: 14px; }
+    & .rd-station::after { height: 12px; }
+    & .rd-eye { width: 42px; height: 42px; outline-width: 2px; }
+    & #main { display: flex; grid-column: 1; grid-row: 2; background: var(--bg); }
+    & #topbar { display: flex; padding-top: 0; height: 52px; background: var(--rail); border-bottom: 4px solid var(--rd-caixa); }
+    & #channel-title, & #app:has(#voice-connection:not(.hidden)) #channel-title { padding: 0; background: none; font-size: 17px; }
+    & #topbar-actions, & #app:has(#voice-connection:not(.hidden)) #topbar-actions,
+    & #app:has(#voice-connection.hidden):has(#btn-dm-call:not(.hidden)) #topbar-actions { padding: 0; border-top: none; background: none; align-items: center; }
+    /* Fora da voz a barra continua (tem o botão de Membros); só as teclas da chamada somem */
+    & #topbar-actions { display: flex; }
+    & #app:has(#voice-connection.hidden) #topbar-actions .ctrl:not(#btn-dm-call) { display: none; }
+    & #topbar .ctrl { min-width: 36px; box-shadow: inset 0 -4px 0 #c9ae80; padding-bottom: 4px; }
+    & #topbar .ctrl.danger { box-shadow: inset 0 -4px 0 #7c1d11; }
+    & #app:has(#voice-connection:not(.hidden)) #call-area { flex: 0 0 45%; border-bottom: 4px solid var(--rd-caixa); }
+    & #video-grid { padding: 8px; gap: 8px; }
+    & #chat-wrap { --bottom-bar-h: 60px; }
+    & #messages { padding: 10px 14px 16px; gap: 14px; }
+    & .chat-input-row { padding: 0 8px; }
+
+    /* Gaveta da esquerda: os botões de baquelite voltam a ser coluna */
+    & #server-rail { flex-flow: column nowrap; align-items: center; align-content: normal; justify-content: flex-start; padding: 12px 0; border-bottom: none; overflow-x: hidden; overflow-y: auto; }
+    & #server-list { flex-flow: column nowrap; }
+    /* Gaveta da direita: na voz a faixa de membros vira lista outra vez */
+    & #app:has(#voice-connection:not(.hidden)) #members {
+      display: block; padding: 14px 10px 20px; overflow-x: hidden; overflow-y: auto;
+      & h4 { margin-bottom: 4px; padding: 0 8px; font-size: 18px; }
+      & #member-list { display: block; }
+      & .members-section { display: block; }
+      & .member { padding: 6px 8px; }
+      & .member .avatar { width: 34px; height: 34px; font-size: inherit; }
+      & :is(.member-name-box, .member-name) { max-width: none; flex: 1 1 auto; }
+      & .member.offline .member-name-box { display: flex; }
+      & .member.offline .member-name { display: revert; }
+    }
+
+    /* Entrada: sem a frente do rádio ao lado, o cartão ocupa a tela */
+    & .rd-front { display: none; }
+    & #auth-screen { justify-content: center; }
+    & .overlay-card { border-left: none; }
+    & .brand { margin: 0 0 24px; }
+    & .brand h1 { font-size: 34px; }
+  }
+}

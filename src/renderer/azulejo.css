@@ -250,3 +250,45 @@
     & .ctrl { height: 42px; min-width: 42px; padding: 0 12px; }
   }
 }
+
+/* Celular (até 760 px, igual ao mobile.css): a planta de três colunas não cabe. Volta a uma
+   coluna, com servidores, canais e membros nas gavetas do mobile.css; ficam as cores e as peças.
+   As regras do tema são mais fortes que as do mobile.css, por isso a disposição é desfeita aqui. */
+@media (max-width: 760px) {
+  :root[data-theme="azulejo"] {
+    & #app, & #app:has(#voice-connection:not(.hidden)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); column-gap: 0; }
+    & #main { display: flex; grid-column: 1; grid-row: 1; background: var(--bg); }
+    & #topbar { display: flex; background: var(--rail); border-bottom: 4px solid var(--az-rejunte); }
+    & #channel-title { padding: 0; border-bottom: none; background: none; font-size: 17px; }
+    & #topbar-actions, & #app:has(#voice-connection.hidden):has(#btn-dm-call.hidden) #topbar-actions { display: flex; padding: 0; border-top: none; background: none; }
+    & #call-area, & #app:has(#voice-connection:not(.hidden)) #call-area { flex: 0 0 45%; border-bottom: 4px solid var(--az-rejunte); }
+    & #topbar .ctrl { min-width: 36px; }
+    & #video-grid, & #call-area:has(.music-tile:not(.hidden)) #video-grid { padding: 8px; gap: 8px; }
+    & #chat-wrap { --bottom-bar-h: 60px; }
+    & #messages { padding: 14px; gap: 14px; }
+    & .chat-input-row { padding: 0 8px; }
+
+    /* Gaveta da esquerda: a fileira de servidores volta a ser coluna */
+    & #server-rail { flex-direction: column; padding: 12px 0; border-bottom: none; overflow-x: hidden; overflow-y: auto; }
+    & #server-list { flex-direction: column; }
+    & .rail-btn.has-unread::before { left: -12px; top: 50%; bottom: auto; width: 4px; height: 14px; margin: -7px 0 0; }
+    /* Gaveta da direita: na voz a faixa de azulejos vira lista outra vez */
+    & #app:has(#voice-connection:not(.hidden)) #members {
+      display: block; padding: 18px 12px 20px; overflow-x: hidden; overflow-y: auto; border-bottom: none;
+      & h4 { margin-bottom: 4px; padding: 0 8px; font-size: 17px; }
+      & #member-list { display: block; }
+      & .members-section { display: block; }
+      & .member { padding: 7px 8px; }
+      & .member .avatar { width: 34px; height: 34px; }
+      & :is(.member-name-box, .member-name) { max-width: none; flex: 1 1 auto; }
+      & .member.offline .member-name-box { display: flex; }
+      & .member.offline .member-name { display: revert; }
+    }
+
+    /* Entrada: o cartão ocupa a tela */
+    & #auth-screen { justify-content: center; }
+    & .overlay-card { min-height: 0; box-shadow: none; }
+    & .brand { margin: 0 0 24px; }
+    & .brand h1 { font-size: 36px; }
+  }
+}
