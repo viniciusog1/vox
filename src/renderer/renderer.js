@@ -16,10 +16,12 @@ VoxIcons.hydrate();
 const IS_WEB = !!window.VOX_WEB && !window.VOX_APP;
 const DEFAULT_SERVER = IS_WEB ? location.origin : 'http://127.0.0.1:3000';
 let SERVER_INPUT = IS_WEB ? DEFAULT_SERVER : (localStorage.getItem('vox-server-url') || DEFAULT_SERVER);
+// App Android sem servidor salvo: 127.0.0.1 seria o próprio celular. Espera a pessoa colar o endereço.
+const APP_WAITS_SERVER = !!window.VOX_APP && !localStorage.getItem('vox-server-url');
 let GIST_REF = VoxAddress.parseGistRef(SERVER_INPUT);
 // Endereço real do servidor. Com link fixo, vem do Gist e muda quando o túnel do host reabre.
 let SERVER_URL = GIST_REF ? '' : SERVER_INPUT;
-const socket = io(GIST_REF ? 'http://127.0.0.1:3000' : SERVER_INPUT, { autoConnect: !GIST_REF });
+const socket = io(GIST_REF ? 'http://127.0.0.1:3000' : SERVER_INPUT, { autoConnect: !GIST_REF && !APP_WAITS_SERVER });
 
 /* ================= REFERÊNCIAS DOM ================= */
 const authScreen = document.getElementById('auth-screen');
@@ -592,8 +594,13 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 /* ================= SERVIDOR ================= */
-serverUrlInput.value = SERVER_INPUT;
+serverUrlInput.value = APP_WAITS_SERVER ? '' : SERVER_INPUT;
 if (window.VOX_APP) serverUrlInput.placeholder = 'Link fixo ou endereço https do host';
+
+// No celular, 127.0.0.1/localhost é o próprio aparelho, nunca o PC do host.
+function isOwnDevice(url) {
+  try { return /^(127\.|localhost$|0\.0\.0\.0$|\[::1\]$)/.test(new URL(url).hostname); } catch (e) { return false; }
+}
 
 function serverLabel() {
   return GIST_REF ? `Conectado pelo link fixo (${SERVER_URL})` : `Conectado: ${SERVER_URL}`;
@@ -674,10 +681,11 @@ function normalizeServer(text) {
   let url = text.trim();
   const gist = VoxAddress.parseGistRef(url);
   if (gist) return VoxAddress.gistLink(gist.owner, gist.id);
-  if (!url) return DEFAULT_SERVER;
+  if (!url) return window.VOX_APP ? null : DEFAULT_SERVER;
   if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
   url = url.replace(/\/+$/, '');
   try { new URL(url); } catch (e) { return null; }
+  if (window.VOX_APP && isOwnDevice(url)) return null;
   return url;
 }
 
@@ -685,7 +693,9 @@ function normalizeServer(text) {
 function applyServerUrl({ restore = true } = {}) {
   const input = normalizeServer(serverUrlInput.value);
   if (!input) {
-    serverStatus.textContent = 'Endereço inválido.';
+    serverStatus.textContent = window.VOX_APP
+      ? 'Cole o link fixo (gist.github.com/…) ou o endereço https do host. 127.0.0.1 é o próprio celular.'
+      : 'Endereço inválido.';
     serverStatus.style.color = 'var(--danger-text)';
     return false;
   }
@@ -801,10 +811,12 @@ socket.on('connect', () => {
   if (currentUser && sessionToken) resumeSession();
   else restoreLogin();
 });
-socket.on('connect_error', () => {
-  serverStatus.textContent = GIST_REF
+socket.on('connect_error', (err) => {
+  // O motivo técnico ajuda a achar o problema (endereço errado, túnel fechado, rede bloqueando).
+  const why = err && err.message ? ` (${err.message})` : '';
+  serverStatus.textContent = (GIST_REF
     ? 'Sem conexão. O host pode estar desligado ou com o túnel reabrindo; tentando de novo...'
-    : 'Sem conexão. Confira o endereço do servidor.';
+    : `Sem conexão com ${SERVER_URL || 'o servidor'}. Confira o endereço.`) + why;
   serverStatus.style.color = 'var(--danger-text)';
   // O túnel do host pode ter reaberto com outro endereço: relê o link fixo.
   refreshServerAddress(false);
@@ -851,6 +863,8 @@ if (GIST_REF) {
 } else if (socket.connected) {
   serverStatus.textContent = serverLabel();
   serverStatus.style.color = 'var(--ok-text)';
+} else if (APP_WAITS_SERVER) {
+  serverStatus.textContent = 'Cole o link fixo ou o endereço https que o host mandou e toque em Aplicar.';
 } else {
   serverStatus.textContent = 'Conectando ao servidor...';
   serverStatus.style.color = 'var(--muted)';
