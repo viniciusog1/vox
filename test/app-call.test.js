@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { noticeFor, createAppCall, keepAwakeNode, KEEP_AWAKE_LEVEL } = require('../src/renderer/app-call.js');
+const { noticeFor, createAppCall, keepAwakeNode, KEEP_AWAKE_LEVEL, KEEP_AWAKE_HZ } = require('../src/renderer/app-call.js');
 
 test('notificação da chamada: nome da sala, ou nada fora da voz', () => {
   assert.deepEqual(noticeFor('Sala Principal'), { title: 'Em chamada no Vox', text: 'Sala Principal' });
@@ -25,14 +25,19 @@ test('liga ao entrar, troca o texto ao mudar de sala e desliga ao sair, sem repe
   ]);
 });
 
-test('sinal inaudível na saída do contexto (Xiaomi pausa saída só com zeros)', () => {
+test('sinal na saída do contexto: seno grave, não corrente contínua (Xiaomi pausa saída "silenciosa")', () => {
   const calls = [];
-  const node = { offset: { value: 0 }, connect: (d) => calls.push(['connect', d]), start: () => calls.push(['start']) };
-  const ctx = { destination: 'saida', createConstantSource: () => node };
-  assert.equal(keepAwakeNode(ctx), node);
-  assert.equal(node.offset.value, KEEP_AWAKE_LEVEL);
-  assert.ok(KEEP_AWAKE_LEVEL >= 0.001 && KEEP_AWAKE_LEVEL <= 0.002); // -60 dB: menos que isso o Xiaomi pausa
-  assert.deepEqual(calls, [['connect', 'saida'], ['start']]);
+  const osc = { type: '', frequency: { value: 0 }, connect: (d) => { calls.push(['osc→', d]); return d; }, start: () => calls.push(['start']) };
+  const gain = { gain: { value: 0 }, connect: (d) => { calls.push(['gain→', d]); return d; } };
+  const ctx = { destination: 'saida', createOscillator: () => osc, createGain: () => gain };
+  assert.equal(keepAwakeNode(ctx), osc);
+  assert.equal(osc.type, 'sine');
+  assert.equal(osc.frequency.value, KEEP_AWAKE_HZ);
+  assert.ok(KEEP_AWAKE_HZ <= 40); // grave: o alto-falante do celular quase não reproduz
+  assert.equal(gain.gain.value, KEEP_AWAKE_LEVEL);
+  // Medido no Redmi: 0.001 contava como silêncio, 0.002 já contava como som; 0.004 dá folga.
+  assert.ok(KEEP_AWAKE_LEVEL >= 0.003 && KEEP_AWAKE_LEVEL <= 0.006);
+  assert.deepEqual(calls, [['osc→', gain], ['gain→', 'saida'], ['start']]);
   assert.equal(keepAwakeNode(null), null);
   assert.equal(keepAwakeNode({}), null);
 });
