@@ -36,6 +36,11 @@ android {
         }
     }
     buildTypes {
+        // Depuração (testes no celular com adb): outro id e nome, instala ao lado do Vox de verdade.
+        debug {
+            applicationIdSuffix '.teste'
+            versionNameSuffix '-teste'
+        }
         release {
             signingConfig voxKeystore ? signingConfigs.vox : signingConfigs.debug
             minifyEnabled false

@@ -180,7 +180,9 @@ Um app de verdade, com ícone, que aceita o **link fixo** (igual ao do Windows):
 
 > [!NOTE]
 > - 🍎 iPhone: não há app (a Apple cobra US$ 99/ano para publicar). Use o navegador e **Adicionar à Tela de Início**.
-> - 🔕 Por enquanto o app não manda notificações, e a chamada pode cair se o Android fechar o app em segundo plano.
+> - 📞 Na voz, o app mostra a notificação fixa **Em chamada no Vox**: com ela a chamada continua com a tela apagada ou em outro app. Tocar nela volta para o Vox; sair da voz tira a notificação.
+> - 🔋 Xiaomi, Samsung e outros às vezes fecham apps para economizar bateria. Se a chamada cair mesmo assim, deixe o Vox como **Sem restrições** em Bateria (nas informações do app).
+> - 🔕 Por enquanto o app não manda notificações de mensagens.
 
 #### 🔑 Assinatura do APK (uma vez, para atualizar sem desinstalar)
 

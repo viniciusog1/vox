@@ -1439,6 +1439,7 @@ async function joinVoice(room) {
 
   soundRoster = null; // a próxima lista é a do canal novo: toca só a minha entrada
   socket.emit('join-voice', room);
+  VoxAppCall.update(roomDisplayName(room)); // app Android: segura a chamada fora da tela
   sendStatus();
   updateMonitor();
 
@@ -2616,6 +2617,7 @@ function buildTile(name, stream, opts = {}) {
 function ensureAudioContext() {
   if (!audioContext) {
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    VoxAppCall.keepAwake(audioContext); // app Android: Xiaomi pausaria a saída silenciosa e o microfone
   }
   if (audioContext.state === 'suspended') audioContext.resume();
   return audioContext;
@@ -4414,6 +4416,7 @@ function leaveVoice() {
   sharingScreen = false;
   camEnabled = false;
   currentVoiceRoom = '';
+  VoxAppCall.update(null);
   userMap.clear();
   lastUsersSignature = '';
 
@@ -4716,7 +4719,10 @@ socket.on('servers', (list) => {
     renderSidebar();
     if (currentTextRoom) showChatView(currentTextRoom); // nomes podem ter mudado
   }
-  if (currentVoiceRoom) voiceConnName.textContent = roomDisplayName(currentVoiceRoom);
+  if (currentVoiceRoom) {
+    voiceConnName.textContent = roomDisplayName(currentVoiceRoom);
+    VoxAppCall.update(roomDisplayName(currentVoiceRoom));
+  }
   renderRail();
   if (!serverModal.classList.contains('hidden')) renderServerModal();
 });
