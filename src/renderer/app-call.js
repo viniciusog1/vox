@@ -23,23 +23,30 @@
     };
   }
 
-  // Xiaomi (MIUI/HyperOS, "PowerKeeper"): saída de áudio só com zeros por ~28 s é pausada, mesmo
+  // Xiaomi (MIUI/HyperOS, "PowerKeeper"): saída de áudio "silenciosa" por ~28-60 s é pausada, mesmo
   // com o serviço em primeiro plano. A cadeia do microfone roda num AudioContext cuja saída é
   // silêncio; pausada a saída, o relógio do contexto para e o microfone congela (medido: a voz
-  // parava 28 s depois de bloquear a tela). Um sinal constante (corrente contínua, inaudível) na
-  // saída do contexto evita os "zeros". Medido no Redmi: -80 dB (0.0001) ainda contava como
-  // silêncio; -60 dB (0.001) segurou a voz 100 s com a tela apagada, sem nenhuma pausa.
-  const KEEP_AWAKE_LEVEL = 0.001;
+  // parava 28 a 60 s depois de apagar a tela). Um seno grave e baixo na saída evita a pausa.
+  // Medido no Redmi Note 15 Pro 5G (log "audioTrackData" do MIUI, que conta os ms de som): corrente
+  // contínua nunca conta como som, nem a -36 dB (a 1.6.0 usava isso e a voz caía); seno de 30 Hz
+  // a 0.001 (-60 dB) também não; a 0.002 já conta; 0.004 (-48 dB) dá folga. 30 Hz a -48 dB fica
+  // abaixo do limiar da audição nessa frequência, e o alto-falante do celular quase não o reproduz.
+  const KEEP_AWAKE_LEVEL = 0.004;
+  const KEEP_AWAKE_HZ = 30;
   function keepAwakeNode(ctx) {
-    if (!ctx || typeof ctx.createConstantSource !== 'function') return null;
-    const node = ctx.createConstantSource();
-    node.offset.value = KEEP_AWAKE_LEVEL;
-    node.connect(ctx.destination);
-    node.start();
-    return node;
+    if (!ctx || typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') return null;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = KEEP_AWAKE_HZ;
+    const gain = ctx.createGain();
+    gain.gain.value = KEEP_AWAKE_LEVEL;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    return osc;
   }
 
-  const api = { noticeFor, createAppCall, keepAwakeNode, KEEP_AWAKE_LEVEL };
+  const api = { noticeFor, createAppCall, keepAwakeNode, KEEP_AWAKE_LEVEL, KEEP_AWAKE_HZ };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   // Ponte nativa do Capacitor (native-bridge.js, injetada pelo app): sem o pacote @capacitor/core.
