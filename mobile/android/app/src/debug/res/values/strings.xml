@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Build de depuração (testes com adb): instala ao lado do Vox de verdade, com outro nome. -->
+<resources>
+    <string name="app_name">Vox teste</string>
+    <string name="title_activity_main">Vox teste</string>
+</resources>
