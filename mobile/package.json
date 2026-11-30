@@ -1,0 +1,17 @@
+{
+  "name": "vox-mobile",
+  "private": true,
+  "description": "App Android do Vox (Capacitor): a mesma interface de src/renderer, dentro de um app.",
+  "scripts": {
+    "www": "node scripts/build-www.js",
+    "sync": "npm run www && cap sync android",
+    "apk": "npm run sync && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2"
+  }
+}

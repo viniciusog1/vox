@@ -1,0 +1,74 @@
+apply plugin: 'com.android.application'
+
+// Versão do app = versão do Vox em package.json (1.6.0 → versionCode 10600).
+def voxVersion = new groovy.json.JsonSlurper().parse(file('../../../package.json')).version
+def voxVersionCode = voxVersion.tokenize('.').collect { it.toInteger() }.inject(0) { acc, n -> acc * 100 + n }
+
+// Assinatura: com as variáveis VOX_KEYSTORE* (GitHub Actions, segredos do repositório) o APK sai
+// assinado com a chave do Vox e instala por cima da versão anterior. Sem elas, usa a chave de
+// depuração da máquina que compilou (instalar outro APK assim exige desinstalar antes).
+def voxKeystore = System.getenv('VOX_KEYSTORE')
+
+android {
+    namespace = "io.github.viniciusog1.vox"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "io.github.viniciusog1.vox"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode voxVersionCode
+        versionName voxVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        vox {
+            if (voxKeystore) {
+                storeFile file(voxKeystore)
+                storePassword System.getenv('VOX_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('VOX_KEY_ALIAS')
+                keyPassword System.getenv('VOX_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig voxKeystore ? signingConfigs.vox : signingConfigs.debug
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
