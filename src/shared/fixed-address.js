@@ -94,6 +94,14 @@
   // do #: não é enviado ao GitHub Pages e não fica no repositório.
   const SITE_PAGE = 'https://viniciusog1.github.io/vox/';
 
+  // Link fixo do servidor da nuvem (Oracle): o padrão do app do Windows e do Android.
+  const DEFAULT_LINK = 'https://gist.github.com/viniciusog1/e93e05ed683540098fb31ad6862aa632';
+
+  // Este computador (o antigo servidor embutido no app até a 1.6.x).
+  function isLocalAddress(text) {
+    return /^(https?:\/\/)?(127\.0\.0\.1|localhost)(:\d+)?\/?$/i.test(String(text || '').trim());
+  }
+
   // "#dono/id", "dono/id" ou só o id → { owner, id }, ou null.
   function siteRef(text) {
     const s = String(text || '').trim().replace(/^#/, '');
@@ -128,7 +136,7 @@
   const api = {
     GIST_FILE, GIST_DESCRIPTION, TOKEN_PAGE, SITE_PAGE,
     parseGistRef, gistLink, apiUrl, rawUrl, cleanServerUrl,
-    siteRef, siteLink, siteTarget, sameServer,
+    siteRef, siteLink, siteTarget, sameServer, DEFAULT_LINK, isLocalAddress,
     buildPayload, readPayloadText, readGistResponse, ownerOf, findVoxGist, looksLikeToken
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

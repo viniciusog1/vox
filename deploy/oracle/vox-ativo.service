@@ -1,0 +1,21 @@
+[Unit]
+Description=Carga leve de CPU para a Oracle não recuperar a máquina Always Free por ociosidade
+# Regra da Oracle: máquina com CPU no percentil 95 abaixo de 20% por 7 dias é recuperada.
+# Com 2 vCPUs, até 1 núcleo; a Micro segura em ~25% da máquina (o resto aparece como steal). SCHED_IDLE: o Vox sempre passa na frente.
+
+[Service]
+ExecStart=/bin/sh -c 'while :; do :; done'
+CPUQuota=100%
+CPUSchedulingPolicy=idle
+Nice=19
+MemoryMax=16M
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

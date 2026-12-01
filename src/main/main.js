@@ -1,15 +1,10 @@
-const { app, BrowserWindow, ipcMain, session, desktopCapturer, Tray, Menu, safeStorage, shell, dialog, globalShortcut, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, session, desktopCapturer, Tray, Menu, safeStorage, dialog, globalShortcut, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { createVoxServer } = require('../server/vox-server');
-const { createTunnel } = require('./tunnel');
-const { createAddressPublisher } = require('./address-publisher');
 const { createSavedLogin } = require('./saved-login');
-const { createRelay } = require('./relay');
 // LoL Arena (teste temporário): canal de prints com mensagens de 30 min
 const arena = require('../shared/lol-arena');
 const { createArenaWatcher } = require('./lol-arena-watcher');
-const { TOKEN_PAGE } = require('../shared/fixed-address');
 
 // ---------- Dados do antigo Concord ----------
 // O app se chamava Concord. Na primeira execução como Vox, copia a pasta de dados
@@ -39,27 +34,11 @@ function migrateLegacyUserData() {
 }
 migrateLegacyUserData();
 
-// ---------- Banco simples (arquivos JSON) ----------
-// Em desenvolvimento os dados ficam na pasta do projeto.
-// No app instalado, ficam na pasta de dados do usuário (o app.asar é somente leitura).
-// Raiz do projeto (src/main/../..): em desenvolvimento os dados ficam nela, como antes.
+// Raiz do projeto (src/main/../..): assets/ ficam nela.
+// O app não hospeda mais servidor (desde a 1.7.0): todos entram no servidor da nuvem
+// (src/server, `npm run server`), pelo link fixo.
 const ROOT_DIR = path.join(__dirname, '..', '..');
-const DATA_DIR = app.isPackaged ? app.getPath('userData') : ROOT_DIR;
-fs.mkdirSync(DATA_DIR, { recursive: true });
 
-// ---------- Retransmissão (TURN) ----------
-// Configurada só no PC do host; a lista (com credenciais temporárias) vai para quem entrou.
-const relay = createRelay({
-  file: path.join(app.getPath('userData'), 'retransmissao.json'),
-  fetchImpl: (...args) => fetch(...args),
-  encrypt: (text) => {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error('Não foi possível guardar a senha com segurança neste PC.');
-    return safeStorage.encryptString(text).toString('base64');
-  },
-  decrypt: (b64) => safeStorage.decryptString(Buffer.from(b64, 'base64'))
-});
-
-let vox = null; // servidor (src/server/vox-server.js), criado quando o app fica pronto
 let mainWindow = null;
 let pendingDisplayCallback = null;
 
@@ -169,7 +148,7 @@ function setupAutoUpdate() {
 if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'com.seunome.concord' : process.execPath);
 
 // ---------- Bandeja (ícone ao lado do relógio) ----------
-// Fechar a janela só esconde: o Vox (e o servidor, no PC de quem hospeda) continua
+// Fechar a janela só esconde: o Vox continua
 // rodando na bandeja. Sair de verdade é pelo menu do ícone.
 let tray = null;
 let quitting = false;
@@ -231,7 +210,7 @@ function autostartFirstRun() {
   try { fs.writeFileSync(marker, new Date().toISOString()); } catch (e) {}
 }
 
-// Um Vox por perfil: abrir de novo com ele na bandeja só mostra a janela (e não briga pela porta 3000).
+// Um Vox por perfil: abrir de novo com ele na bandeja só mostra a janela.
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', showWindow);
 
@@ -325,66 +304,6 @@ app.whenReady().then(() => {
     pendingDisplayCallback = null;
     if (cb) cb(null);
   });
-
-  // ---------- Servidor (o mesmo da nuvem: src/server/vox-server.js) ----------
-  vox = createVoxServer({ dataDir: DATA_DIR, rootDir: ROOT_DIR, relay });
-  const server = vox.server;
-  // Se outra instância já estiver usando a porta, o app ainda pode se conectar a ela.
-  vox.listen(3000, '0.0.0.0').catch((err) => console.error('[SERVER] Falha ao iniciar:', err.message));
-
-  // ---------- Link fixo (endereço do túnel num Gist do host) ----------
-  const address = createAddressPublisher({
-    file: path.join(app.getPath('userData'), 'link-fixo.json'),
-    fetchImpl: (...args) => fetch(...args),
-    encrypt: (text) => {
-      if (!safeStorage.isEncryptionAvailable()) throw new Error('Não foi possível guardar o token com segurança neste PC.');
-      return safeStorage.encryptString(text).toString('base64');
-    },
-    decrypt: (b64) => safeStorage.decryptString(Buffer.from(b64, 'base64')),
-    onStatus: (s) => sendToWindow('address-status', s)
-  });
-
-  // ---------- Túnel (abrir para amigos) ----------
-  const tunnel = createTunnel({
-    binDirs: [path.join(ROOT_DIR, 'tools'), path.join(app.getPath('userData'), 'tools')],
-    downloadDir: path.join(app.getPath('userData'), 'tools'),
-    onStatus: (s) => {
-      sendToWindow('tunnel-status', s);
-      if (s.state === 'on' && s.url) address.publish(s.url);
-    }
-  });
-  ipcMain.handle('tunnel-start', () => tunnel.start());
-  ipcMain.handle('tunnel-stop', () => { tunnel.stop(); return tunnel.status(); });
-  ipcMain.handle('tunnel-status', () => tunnel.status());
-  app.on('before-quit', () => { tunnel.stop(); address.stop(); });
-
-  ipcMain.handle('address-status', () => address.status());
-  ipcMain.handle('address-connect', async (event, token) => {
-    try {
-      const current = tunnel.status();
-      return { ok: true, status: await address.connect(token, current.state === 'on' ? current.url : null) };
-    } catch (e) {
-      return { ok: false, message: e.message, status: address.status() };
-    }
-  });
-  ipcMain.handle('address-disconnect', () => address.disconnect());
-  ipcMain.handle('relay-status', () => relay.status());
-  ipcMain.handle('relay-configure', async (event, cfg) => {
-    try {
-      const status = await relay.configure(cfg || {});
-      vox.sendIceServers();
-      return { ok: true, status };
-    } catch (e) {
-      return { ok: false, message: e.message, status: relay.status() };
-    }
-  });
-  ipcMain.handle('address-auto-tunnel', (event, on) => address.setAutoTunnel(on));
-  ipcMain.on('address-token-page', () => shell.openExternal(TOKEN_PAGE));
-  // Com o link fixo, o túnel abre sozinho junto com o Vox (inclusive ao iniciar com o Windows).
-  if (address.autoTunnel()) {
-    server.once('listening', () => tunnel.start());
-    if (server.listening) tunnel.start();
-  }
 
   // ---------- LoL Arena (teste temporário) ----------
   // API local e oficial da Riot (só existe com uma partida aberta; certificado próprio do jogo).

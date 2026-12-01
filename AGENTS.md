@@ -9,8 +9,8 @@ Guia para agentes de IA que forem alterar este projeto. Leia antes de editar.
 - Stack: **Electron 45 + Node.js + Socket.io 4 + WebRTC**.
 - Interface em português.
 - Não há banco de dados: usuários e mensagens ficam em arquivos JSON.
-- O servidor Socket.io é embutido no processo principal do Electron e escuta em `0.0.0.0:3000`.
-- Não há nuvem central: o PC do host é o servidor.
+- O servidor Socket.io (`src/server/`) roda sozinho, 24/7, numa máquina Always Free da Oracle Cloud (`https://163-176-78-237.sslip.io`, passo a passo em `deploy/oracle/LEIAME.md`). Desde a 1.7.0 o app do Windows **não** hospeda servidor: entra no da nuvem pelo link fixo (padrão `VoxAddress.DEFAULT_LINK`).
+- Até a 1.6.x o PC do host era o servidor (embutido no Electron, porta 3000, túnel da Cloudflare e link fixo publicado pelo app); tudo isso saiu na 1.7.0.
 - Repositório: https://github.com/viniciusog1/vox (público). Trabalho em branch própria a partir da `main` atualizada e entra por PR; antes de cada push, confira se o PR da branch ainda está aberto (PRs já foram juntados antes de commits chegarem).
 - Desenvolvimento acontece também no macOS (`~/Documents/vox`); o Windows é o alvo do instalador.
 
@@ -21,8 +21,7 @@ Projeto:              C:\Users\Usuario\Documents\vox
 App instalado:        C:\Users\Usuario\AppData\Local\Programs\Vox\Vox.exe  (versões antigas: ...\Programs\Concord\Concord.exe)
 Dados do instalado:   C:\Users\Usuario\AppData\Roaming\Vox  (copiados de ...\Roaming\Concord na primeira execução)
 Instalador gerado:    C:\Users\Usuario\Documents\vox\dist\Vox-Setup-<versão>.exe
-Ferramenta de túnel:  C:\Users\Usuario\Documents\vox\tools\cloudflared.exe
-Atalho do túnel:      C:\Users\Usuario\Documents\vox\IniciarTunelVox.bat
+Backup da nuvem no PC: C:\Users\Usuario\Documents\vox-backups  (tarefa agendada "Vox - copiar backup da nuvem")
 ```
 
 ## 2. Comandos rápidos
@@ -73,7 +72,7 @@ Saída: `dist\Vox-Setup-<versão>.exe`, `.blockmap` e `latest.yml` (versão de `
 
 ### Instalar/testar o pacote
 
-- Feche o app de desenvolvimento antes de abrir o instalado: ambos usam a porta 3000.
+- O app (de desenvolvimento ou instalado) entra no servidor da nuvem. Para testar mudanças no servidor: `npm run server` (pasta `dados/`) e, no login, *Trocar de servidor* → `http://127.0.0.1:3000`.
 - Para testar sem instalar: `dist\win-unpacked\Vox.exe`.
 - O app instalado é um snapshot; alterações no código só aparecem depois de rodar `npm run dist` e reinstalar.
 
@@ -81,8 +80,8 @@ Saída: `dist\Vox-Setup-<versão>.exe`, `.blockmap` e `latest.yml` (versão de `
 
 O código fica em `src/`, em três pastas:
 
-- `src/main/`: processo principal do Electron (janela, bandeja, túnel, link fixo, atualização, `preload.js`; sessões e retransmissão também são usadas pelo servidor).
-- `src/server/`: o servidor do Vox (`vox-server.js`), o mesmo no app do Windows e na nuvem, e `cli.js` para rodá-lo sem o Electron (`npm run server`). `main.js` acha a raiz do projeto com `ROOT_DIR` (`src/main/../..`): dados de desenvolvimento, `assets/` e `tools/` continuam na raiz.
+- `src/main/`: processo principal do Electron (janela, bandeja, atualização, login mantido, LoL Arena, `preload.js`; `sessions.js` e `web-app.js` são usados pelo servidor).
+- `src/server/`: o servidor do Vox (`vox-server.js`, `relay.js`) e `cli.js` para rodá-lo sem o Electron (`npm run server`, é o que roda na nuvem).
 - `src/renderer/`: a tela (`index.html` + `renderer.js`) e módulos que só rodam no navegador; `vendor/` tem o Socket.io do cliente.
 - `src/shared/`: regras puras usadas por `main.js`, pelo `index.html` (carregadas com `../shared/…`) e pelos testes.
 
@@ -90,12 +89,12 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| `src/main/main.js` | Processo principal do Electron: cópia única dos dados do antigo Concord (`migrateLegacyUserData`), pasta de dados, retransmissão com segredos cifrados por `safeStorage`, janela, permissões, `desktopCapturer` e seletor de tela, bandeja, início com o Windows, atualização, túnel, link fixo, LoL Arena (captura) e o `Referer` injetado nas requisições do YouTube. Sobe o servidor com `createVoxServer({ dataDir, rootDir, relay })` na porta 3000. |
+| `src/main/main.js` | Processo principal do Electron: cópia única dos dados do antigo Concord (`migrateLegacyUserData`), janela, permissões, `desktopCapturer` e seletor de tela, bandeja, início com o Windows, atualização, login mantido, LoL Arena (captura) e o `Referer` injetado nas requisições do YouTube. Não sobe servidor (desde a 1.7.0). |
 | `src/server/vox-server.js` | O servidor do Vox, sem nada do Electron: `createVoxServer({ dataDir, rootDir, relay, log })` → `{ server, listen(port, host), close(), sendIceServers }`. Dados em JSON (`users.json`, `messages.json`, `servers.json`, …), autenticação, presença, membros (`buildServerMembers`), salas, servidores e amigos (`roomAudience`, `canSeeRoom`, `canUseText`, `canUseVoice`; `evictFromRooms`, `deleteRoomData`), mensagens, retenção, música (`musicByRoom`), soundboard, eventos do LoL Arena, rotas `/uploads`, `/avatars`, `/soundboard` e o site (`web-app.js`). Timers registrados em `every` para `close()` parar tudo. Usado por `main.js` e `cli.js`. |
 | `src/server/cli.js` | Servidor sozinho (`npm run server`, nuvem/VPS): `VOX_DATA_DIR` (padrão `./dados`, fora do Git e do instalador), `PORT` (3000), `HOST` (0.0.0.0); TURN por `VOX_CF_TURN_KEY_ID` + `VOX_CF_TURN_API_TOKEN` (Cloudflare) ou `VOX_TURN_URLS` + `VOX_TURN_USERNAME` + `VOX_TURN_CREDENTIAL`; segredos do TURN em `retransmissao.json` sem cifra (proteger a pasta). Desliga limpo com SIGTERM/SIGINT. |
 | `src/renderer/renderer.js` | Interface e lógica do cliente: login, barra de servidores, coluna de canais montada pelo código (`renderSidebar`), painel de amigos e conversas diretas, chat, WebRTC, estado da conexão e ping por pessoa, grade de tiles (`layoutTiles`), câmera/microfone, compartilhamento de tela, música, status, membros, configurações em abas. |
 | `src/main/web-app.js` | Versão web: `createWebApp(ROOT_DIR)` entrega a interface pelo mesmo servidor HTTP da porta 3000 (depois de `/uploads`, `/avatars`, `/soundboard`). `/` → `src/renderer`, `/shared/` → `src/shared`, `/assets/` → `assets` (só `svg`/`png`), espelhando os caminhos relativos do `index.html`. `resolveWebFile` recusa `..`, nomes com ponto no começo e extensões fora da lista; `Cache-Control: no-cache`. Testado em `test/web-app.test.js`. |
-| `src/renderer/web-shim.js` | Primeiro script do `index.html`. Sem `window.electronAPI` (navegador), cria um substituto: recursos do host (túnel, link fixo, retransmissão, LoL Arena, atualização, início com o Windows) devolvem promessas que nunca resolvem (a tela não recebe status); login mantido em `localStorage['vox-web-login']` (sem cifra), seletor de tela nativo do navegador; pede permissão de notificação no primeiro toque. Marca `data-platform="web"` (e `data-mobile="1"` em tela de toque) e `window.VOX_WEB`. No Electron não faz nada. |
+| `src/renderer/web-shim.js` | Primeiro script do `index.html`. Sem `window.electronAPI` (navegador), cria um substituto: recursos só do Windows (LoL Arena, atualização, início com o Windows) devolvem promessas que nunca resolvem (a tela não recebe status); login mantido em `localStorage['vox-web-login']` (sem cifra), seletor de tela nativo do navegador; pede permissão de notificação no primeiro toque. Marca `data-platform="web"` (e `data-mobile="1"` em tela de toque) e `window.VOX_WEB`. No Electron não faz nada. |
 | `src/renderer/mobile.css`, `src/renderer/mobile-nav.js`, `src/renderer/manifest.webmanifest` | Layout de celular (até 760 px, também na janela estreita do navegador): uma coluna; rail + canais numa gaveta à esquerda (`#btn-nav`) e Membros à direita (`#btn-members-toggle`), com `#nav-backdrop`; escolher canal fecha a gaveta. Fora da voz a área da chamada some. Manifesto para "Adicionar à tela inicial" (PWA, sem service worker). |
 | `mobile/` | App Android (Capacitor 8.6.2): `capacitor.config.json` (`appId` `io.github.viniciusog1.vox`, `androidScheme: https`, `cleartext` e `allowMixedContent` para hosts `http://` da rede local), `scripts/build-www.js` (copia `src/renderer` → `www/`, `src/shared` → `www/shared/`, `assets` → `www/assets/`, grava `www/version.json`), `scripts/gerar-icones-android.js` (`npx electron --no-sandbox mobile/scripts/gerar-icones-android.js`: ícones e tela de abertura a partir de `assets/icon.svg`) e o projeto nativo `android/` (gerado por `npx cap add android`; permissões de microfone/câmera e do serviço em primeiro plano no `AndroidManifest.xml`; `CallService.java` (serviço `microphone` com a notificação fixa “Em chamada no Vox”, canal `chamada`; para ao arrastar o app dos recentes) e `VoxCallPlugin.java` (plugin `VoxCall`: `start`/`stop`, registrado em `MainActivity`); build `debug` com `applicationIdSuffix '.teste'` e nome “Vox teste” (`app/src/debug/res`), que instala ao lado do Vox de verdade e libera o console do WebView pelo adb; `app/build.gradle` lê a versão do `package.json` da raiz e assina com `VOX_KEYSTORE*` se existirem). `www/`, `node_modules/` e `android/app/src/main/assets/` ficam fora do Git e do instalador. |
 | `.github/workflows/android.yml` | Gera o APK no GitHub Actions a cada push que mexe na interface ou em `mobile/` (artefato `vox-android`) e anexa `Vox-<versão>.apk` a cada release publicada. Sem os segredos `VOX_KEYSTORE_BASE64`/`VOX_KEYSTORE_PASSWORD`/`VOX_KEY_ALIAS`/`VOX_KEY_PASSWORD`, sai com a chave de depuração do runner (muda a cada execução: atualizar exige desinstalar). |
@@ -116,13 +115,11 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 | `src/shared/chat-state.js` | Regras puras do chat: `cleanText` (até 2000), imagens (`MAX_IMAGE_BYTES` 2 MB, `imageExtension`, `isUploadName`), `ensureIds`, `editMessage`/`deleteMessage` (só o autor), menções (`splitMentions`, `mentionsOf`), não lidas (`addUnread`, `clearUnread`) e `shouldNotify`. Usado por `main.js` e `renderer.js` (`VoxChat`). Também é módulo Node (testes). |
 | `src/main/sessions.js` | Tokens de sessão: `createSessionStore` (`issue`, `resolve`, `renew`, `revoke`, `prune`), grava só o hash em `sessions.json`, validade de 30 dias renovada a cada uso. Usado por `main.js`. |
 | `src/main/saved-login.js` | Login mantido entre aberturas: `createSavedLogin` (`get`, `set`, `clear`), um por servidor, token cifrado com `safeStorage` em `sessao.json` (`sessao-dev.json` em desenvolvimento, que divide a pasta com o app instalado) na `userData`. Usado por `main.js`. |
-| `src/shared/fixed-address.js` | Regras puras do link fixo: `parseGistRef` (link do Gist, link raw ou só o id), `gistLink`, `apiUrl`, `rawUrl`, `buildPayload`/`readPayloadText`/`readGistResponse` (arquivo `vox-endereco.json` com `{ app: 'vox', url, updatedAt }`; só aceita origem http(s)), `findVoxGist`, `looksLikeToken` e `TOKEN_PAGE`; link do site: `SITE_PAGE` (`https://viniciusog1.github.io/vox/`), `siteRef` (`#dono/id`), `siteLink`, `siteTarget` (endereço do túnel + `?fixo=dono/id`) e `sameServer`. Usado por `pages/index.html`, `main.js`, `address-publisher.js` e `renderer.js` (`VoxAddress`). Também é módulo Node (testes). |
+| `src/shared/fixed-address.js` | Regras puras do link fixo: `parseGistRef` (link do Gist, link raw ou só o id), `gistLink`, `apiUrl`, `rawUrl`, `buildPayload`/`readPayloadText`/`readGistResponse` (arquivo `vox-endereco.json` com `{ app: 'vox', url, updatedAt }`; só aceita origem http(s)), `findVoxGist`, `looksLikeToken` e `TOKEN_PAGE`; link do site: `SITE_PAGE` (`https://viniciusog1.github.io/vox/`), `siteRef` (`#dono/id`), `siteLink`, `siteTarget` (endereço do servidor + `?fixo=dono/id`) e `sameServer`; `DEFAULT_LINK` (link fixo do servidor da nuvem, padrão do app) e `isLocalAddress` (127.0.0.1/localhost: o antigo servidor embutido). `buildPayload`, `findVoxGist`, `looksLikeToken` e `TOKEN_PAGE` sobraram do publicador do Gist (saiu na 1.7.0). Usado por `pages/index.html` e `renderer.js` (`VoxAddress`). Também é módulo Node (testes). |
 | `pages/`, `.github/workflows/pages.yml` | Página fixa do Vox para o navegador, publicada no GitHub Pages pelo workflow *Página fixa* (push no `main` que mexe em `pages/`, `fixed-address.js` ou no ícone; o workflow copia `fixed-address.js` e o ícone para junto do `index.html`). O link é `https://viniciusog1.github.io/vox/#<dono>/<id do Gist>`: o Gist vai depois do `#` (não vai ao GitHub Pages nem fica no repositório público). A página lê o Gist (API, reserva no raw), testa se o servidor responde (`/socket.io/?EIO=4&transport=polling`) e só então leva a `siteTarget`; sem resposta, espera e tenta a cada 10 s (endereço novo do túnel leva até 1 min no DNS). `?de=<endereço>` = o site perdeu esse servidor; `?instalar` = não sai sozinha (para adicionar o ícone; o `#` fica em `localStorage['vox-site-ref']`). Precisa de **Settings → Pages → Source: GitHub Actions** ligado uma vez no repositório. |
-| `src/main/address-publisher.js` | Lado do host do link fixo: `createAddressPublisher` (`connect` valida o token, reaproveita o Gist do Vox ou cria um secreto; `publish` grava cada endereço novo do túnel, com nova tentativa a cada 60 s; `disconnect`; `setAutoTunnel`). Configuração em `link-fixo.json` na `userData`, token cifrado com `safeStorage`. Usado por `main.js`. |
-| `src/main/relay.js` | Lado do host da retransmissão (TURN): `createRelay` (`status`, `configure`, `iceServers`). Modos `off`, `cloudflare` (Turn Token ID + API Token; gera credenciais de 24 h em `rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers` e renova 2 h antes de vencer) e `manual` (endereços `turn:`/`turns:`, usuário e senha). Segredos cifrados com `safeStorage` em `retransmissao.json` na `userData`; o status nunca devolve segredos. Usado por `main.js`. |
+| `src/server/relay.js` | Retransmissão do servidor (TURN): `createRelay` (`status`, `configure`, `iceServers`). Modos `off`, `cloudflare` (Turn Token ID + API Token; gera credenciais de 24 h em `rtc.live.cloudflare.com/v1/turn/keys/<id>/credentials/generate-ice-servers` e renova 2 h antes de vencer) e `manual` (endereços `turn:`/`turns:`, usuário e senha). Configurada por variáveis de ambiente em `cli.js` (o app do Windows não configura mais). O status nunca devolve segredos. |
 | `src/shared/ice-servers.js` | Regras puras dos servidores ICE (`VoxIce`): `DEFAULT_STUN`, `cleanIceServers` (só `stun:`/`turn:`/`turns:`, sem a porta 53, TURN só com usuário e senha), `withDefaults`, `hasRelay`, `parseManual` e `usesRelay` (o par escolhido passa pela retransmissão). Usado por `relay.js` e `renderer.js`. Também é módulo Node (testes). |
 | `src/shared/lol-arena.js`, `src/main/lol-arena-watcher.js` | **Teste temporário** (pedido do usuário, para tirar depois): prints do dano da rodada no LoL Arena. Regras puras (`VoxArena`): canal `dano-arena-lol` na Casa dos Amigos com `ttlMinutes: 30` (`ensureArenaChannel`), `retentionMs`, mortes do jogador na API local e oficial da Riot (`newDeaths`, `sameRiotName`, Live Client Data em `https://127.0.0.1:2999`), `gameClock` e recorte em frações da tela (`cleanCrop`, `cropRect`). O vigia (`createArenaWatcher`) consulta a API a cada 1 s só quando ligado e tira o print 1,5 s depois da morte; guarda ligado/recorte em `lol-arena.json` na `userData`. Para tirar: apagar os dois arquivos, `test/lol-arena.test.js` e os trechos marcados com "LoL Arena" em `main.js`, `preload.js`, `renderer.js` e `index.html`. |
-| `src/main/tunnel.js` | Túnel do Cloudflare aberto pelo Vox: `createTunnel` (baixa o `cloudflared` se faltar, inicia, reabre se cair, para) e `parseTunnelUrl`. Usado por `main.js`. |
 | `src/shared/protocol.js` | `PROTOCOL_VERSION` (hoje `6`), mensagem de versão incompatível e `isCompatible`. Usado por `main.js` e `renderer.js`. Também é módulo Node (testes). |
 | `src/shared/youtube.js` | `parseYouTubeId` (aceita links `youtu.be`, `watch?v=`, `shorts`, `embed`), `thumbnailUrl` e `lookupVideo` (oEmbed público, sem chave, timeout de 4 s). Usado por `main.js`. Também é módulo Node (testes). |
 | `src/shared/music-state.js` | Regras puras da fila de música: `MAX_QUEUE` (50), `SYNC_TOLERANCE_MS` (2000), `RESYNC_INTERVAL_MS` (15000), `SEEK_COOLDOWN_MS` (5000), `shouldCorrectSeek`, adicionar/remover, pular ou terminar só se o item ainda é o atual, alternar pausa e posição atual. Usado por `main.js` e `renderer.js`. Também é módulo Node (testes). |
@@ -133,7 +130,7 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 | `src/shared/presence.js` | Regras de status: modo escolhido (`online`, `away`, `busy`, `invisible`), ausente automático só a partir de Online e atividade que desfaz só o automático. Também é módulo Node (testes). |
 | `src/shared/room-state.js` | Estado público do usuário na sala de voz (`publicUser`, `applyStatePatch`: `muted`, `status`, `sharing`, `voiceFx`) e troca de canais (`joinVoiceRoom`, `leaveVoiceRoom`, `canUseTextRoom`, `socketRoomsToLeave`); `canUseTextRoom` não depende de lista de canais (quem decide o acesso é `main.js`). Usado por `main.js`. |
 | `test/` | Testes `node:test` (`npm test`): paletas e contraste, CSS sem cores fixas, estrutura das configurações, estado da sala, servidores (`servers-state`), amigos (`friends-state`), presença, protocolo, detecção de fala, YouTube, fila de música, efeitos sonoros, chat (menções, editar/apagar, não lidas, notificações), sessões e endereço do túnel. Fora do instalador. |
-| `src/main/preload.js` | Ponte segura `contextBridge` para o IPC do seletor de tela, do túnel (`tunnelStart`/`tunnelStop`/`tunnelStatus`/`onTunnelStatus`), do link fixo (`addressStatus`/`addressConnect`/`addressDisconnect`/`setAutoTunnel`/`openTokenPage`/`onAddressStatus`), da atualização (`updateStatus`/`onUpdateStatus`/`installUpdate`) e das notificações (`focusWindow`, `flashFrame`). Ainda expõe `minimize`/`maximize`/`close`, sem uso desde que a janela passou a usar os botões nativos. |
+| `src/main/preload.js` | Ponte segura `contextBridge` para o IPC do seletor de tela, do login mantido, da atualização (`updateStatus`/`onUpdateStatus`/`installUpdate`), da bandeja, do LoL Arena e das notificações (`focusWindow`, `flashFrame`). Ainda expõe `minimize`/`maximize`/`close`, sem uso desde que a janela passou a usar os botões nativos. |
 | `assets/icon.svg`, `assets/icon-small.svg`, `assets/icon.png` | Ícone do Vox (desde 2026-12-01): a grade de um alto-falante, fundo `#221D33` com aro fino, 5×5 furos `#4A4266` e os furos acesos em coral `#FF7A59` formando um V. `icon-small.svg` (até 24 px) só tem os 5 furos do V, grossos, e 3 furos apagados. Até a 1.7.0 eram barras de equalizador roxas. Depois de mudar os SVGs: `npx electron scripts/gerar-icone.js` (Windows) e `npx electron mobile/scripts/gerar-icones-android.js` (Android; a cor de fundo vem do SVG). O ícone da notificação Android (`ic_stat_vox.xml`) é desenhado à mão: os 5 furos do V. `icon.png` (256 px, gerado) é o ícone da janela; `icon.svg` aparece na tela de login. |
 | `build/icon.ico` | Ícone do instalador e do `Vox.exe` (16 a 256 px, entradas BMP 32 bits), gerado por `scripts/gerar-icone.js`. Não editar à mão. |
 | `scripts/gerar-icone.js` | `npx electron scripts/gerar-icone.js`: desenha os SVGs num canvas escondido e grava `build/icon.ico` e `assets/icon.png`. Fora do instalador. |
@@ -146,15 +143,14 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 | `servers.json`, `friends.json` | Dados de desenvolvimento dos servidores e das amizades/pedidos. Ficam ao lado de `users.json`, fora do Git e do instalador. |
 | `README.md` | Documentação para o usuário final. |
 | `AGENTS.md` | Este guia. |
-| `tools/cloudflared.exe` | Cloudflare Tunnel para o host. Não faz parte do instalador. |
-| `IniciarTunelVox.bat` | Inicia o túnel no host. Não faz parte do instalador. |
+| `deploy/oracle/` | Servidor 24/7 na Oracle Cloud Always Free (`https://163-176-78-237.sslip.io`): `vox.service`, `Caddyfile`, backup diário (`vox-backup.sh` + `.timer`, 14 em `/var/backups/vox`; `copiar-backup.ps1` copia para `Documentsox-backups` no PC do host, tarefa agendada) e `vox-ativo.service` (carga leve de CPU para a Oracle não recuperar a máquina por ociosidade). Passo a passo e medições em `LEIAME.md`. Fora do instalador. |
 
 ## 4. Arquitetura
 
 ### Processo principal (`main.js`) e servidor (`src/server/vox-server.js`)
 
 - `main.js` cria a `BrowserWindow`, carrega `index.html` e configura permissões de câmera, microfone, tela e clipboard.
-- O servidor (`createVoxServer`) monta `http.createServer()` + `new Server(server, { cors: { origin: '*' } })`; no app do Windows escuta em `0.0.0.0:3000` (rede local). É o mesmo código do servidor sozinho (`npm run server`): mudança no servidor vale para os dois.
+- O servidor (`createVoxServer`) monta `http.createServer()` + `new Server(server, { cors: { origin: '*' } })`. Roda pelo `cli.js` (nuvem: `127.0.0.1:3000` atrás do Caddy com https). O app do Windows não o usa mais.
 - **Medido** (separação do servidor): `npm test` inclui `vox-server.test.js`, que sobe o servidor em Node puro, cadastra e entra por Socket.io real, reinicia na mesma pasta e confere que a sessão continua; `npm run server` com pasta vazia na porta 3100: cadastro, Casa dos Amigos criada, mensagem gravada em `messages.json` e entrada na voz pelo site. App do Windows abre normalmente com o servidor separado (testado com a porta 3000 ocupada; o servidor em si foi testado em Node).
 - O servidor mantém em memória:
   - `authenticated`: `socket.id -> username`;
@@ -167,10 +163,11 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 
 ### Versão web e celular
 
-- O servidor HTTP do host também entrega a interface (`web-app.js`): o amigo abre o endereço https do túnel no navegador (PC ou celular) e usa o Vox sem instalar. É o mesmo `index.html`/`renderer.js`; o que muda vem de `web-shim.js` e `IS_WEB` em `renderer.js` (o servidor é sempre `location.origin`, o campo Servidor some).
-- `:root[data-platform="web"] .desktop-only` e `[data-desktop-only]` escondem o que só existe no app do Windows (campo Servidor, abas Jogos e Servidor, bandeja e início com o Windows). Elemento novo que dependa do Electron precisa de um desses.
-- Microfone e câmera exigem contexto seguro: funciona pelo túnel (https) e em `http://127.0.0.1`; por `http://<IP da rede>` não (aviso `#web-insecure` no login). Sem `getDisplayMedia` (celulares) o botão Tela some. `new Notification` lança erro no Chrome do Android: use `showNotification`.
-- O link fixo (Gist) não serve no navegador: a página precisa vir do endereço atual do túnel.
+- O servidor HTTP também entrega a interface (`web-app.js`): o amigo abre o link do site (que leva ao endereço https da nuvem) no navegador (PC ou celular) e usa o Vox sem instalar. É o mesmo `index.html`/`renderer.js`; o que muda vem de `web-shim.js` e `IS_WEB` em `renderer.js` (o servidor é sempre `location.origin`, o campo Servidor some).
+- `:root[data-platform="web"] .desktop-only` e `[data-desktop-only]` escondem o que só existe no app do Windows (campo Servidor, aba Jogos, bandeja e início com o Windows). Elemento novo que dependa do Electron precisa de um desses.
+- Microfone e câmera exigem contexto seguro: funciona por https (nuvem) e em `http://127.0.0.1`; por `http://<IP da rede>` não (aviso `#web-insecure` no login). Sem `getDisplayMedia` (celulares) o botão Tela some. `new Notification` lança erro no Chrome do Android: use `showNotification`.
+- O link fixo (Gist) não serve no navegador: a página precisa vir do endereço do servidor (a página fixa do GitHub Pages leva até ele).
+- **Brave bloqueia a voz** com "WebRTC IP handling policy" em *Disable non-proxied UDP*: nenhum candidato ICE, a chamada mostra todos e ninguém se ouve (o app desktop não tem essa trava). Ao entrar na voz, `checkVoiceRoute` (`VoxIce.countRoutes`, uma vez por página) conta os caminhos; com zero, `#webrtc-banner` explica como liberar. **Medido** (2026-12-01): Brave do usuário 0 candidatos e faixa visível; Chromium 2, sem faixa; site no Edge (microfone simulado) ↔ app desktop num servidor local: conectado e áudio nos dois sentidos. Uma retransmissão TURN por TCP/TLS (`turns:…:443`) daria caminho mesmo assim (**não verificado**).
 - **App Android** (`mobile/`): a mesma interface dentro do Capacitor, servida de `https://localhost` no próprio celular. `web-shim.js` detecta `Capacitor.isNativePlatform()` e marca `data-platform="app"` + `window.VOX_APP`: o substituto do `electronAPI` é o mesmo da web, mas `IS_WEB` fica falso e o campo Servidor aparece (`.web-hidden` some só na web; `.desktop-only` some na web e no app), com link fixo e tudo. Versão na tela vem de `www/version.json`. Gerar o APK exige o Android SDK (este container não alcança `dl.google.com`): use o GitHub Actions ou o Android Studio (`cd mobile && npm ci && npm run sync`, depois abrir `mobile/android`). Depois de mexer na interface, `npm run sync` em `mobile/` antes de compilar.
 - **Medido** (Chromium com `window.Capacitor` simulado, interface de `mobile/www` em `localhost:8080`, host em `127.0.0.1:3000`): modo app, campo Servidor, conexão com outro host (CORS), cadastro, voz, configurações sem as abas do host, login mantido. **Não verificado:** música do YouTube com origem `https://localhost`.
 - **Chamada em segundo plano** (`app-call.js` + `CallService`): o Android congela o app fora da tela e corta o microfone em segundo plano; o serviço `microphone` evita (precisa ser ligado com o app na tela: ligado em segundo plano, o Android recusa). No Xiaomi (MIUI/HyperOS) ainda havia outra trava: o PowerKeeper pausa uma saída de áudio que só toca “zeros” por ~28 s (`pause zero data process` no logcat), e a cadeia do microfone roda no `audioContext` da chamada, cuja saída é silêncio; com a saída pausada, o relógio do contexto para e a voz congela. `keepAwake` põe um seno de 30 Hz a -48 dB nessa saída (abaixo do limiar da audição nessa frequência; o alto-falante do celular quase não reproduz 30 Hz). **Corrente contínua não serve:** o detector do MIUI nunca a conta como som, nem a -36 dB; a 1.6.0 saiu assim e a voz caía ~60 s depois de apagar a tela (medido no APK da release). Como medir: o logcat do MIUI escreve `[audioTrackData][zero|fine] Ns(f:<ms de som> … z:<ms de silêncio>)` por sessão de áudio do app; no contexto da chamada, só seno contou (30 Hz a 0.001 não; 0.002 sim; 0.004 com folga, `f` = 100%). **Medido** no Redmi Note 15 Pro 5G (HyperOS), Vox teste com o código final em chamada real com o Vox do PC: 2 min com a tela apagada, 52 pacotes/s enviados o tempo todo, conexão `connected`, nenhum `pause zero data`. Sair da voz tira o serviço e a notificação. **Não verificado:** chamadas longas (>2 min), outros fabricantes, e com o app parado por economia de bateria agressiva (README orienta “Sem restrições”).
@@ -184,7 +181,7 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 - O renderer manda `tray-state` (`pushTrayState`: mudo, na voz, não lidas) e `set-close-to-tray` (opção `vox-close-to-tray`, padrão ligada).
 - `close` da janela: com a opção ligada, `preventDefault` + `hide` (o servidor continua no ar) e, na primeira vez, um balão avisando. `quitting` (Sair do Vox, `before-quit`, `update-install`) deixa fechar de verdade.
 - Iniciar com o Windows (`setAutostart`/`autostartState`): `app.setLoginItemSettings({ openAtLogin, args: ['--hidden'] })`, só no app instalado (em desenvolvimento registraria o `electron.exe` solto; a opção aparece desabilitada). Com `--hidden` a janela nasce escondida (`show: !startHidden`) e o Vox fica só na bandeja. Ligado por padrão: na primeira execução instalada liga uma vez e grava `.inicio-automatico-configurado` na `userData`; depois vale a escolha da pessoa (Configurações → Conta), lida do próprio Windows (`autostart-get`/`autostart-set`). Desinstalar não remove a entrada do registro (fica apontando para um `Vox.exe` que não existe; o Windows ignora).
-- `requestSingleInstanceLock`: abrir o Vox de novo com o mesmo perfil só mostra a janela (`second-instance`) e não briga pela porta 3000. Perfis diferentes (`--user-data-dir` nos testes) continuam independentes.
+- `requestSingleInstanceLock`: abrir o Vox de novo com o mesmo perfil só mostra a janela (`second-instance`). Perfis diferentes (`--user-data-dir` nos testes) continuam independentes.
 - **Medido** (clique no X simulado com `CloseMainWindow`): a janela some, o processo e a porta 3000 continuam; abrir de novo encerra a segunda cópia e mostra a janela; com a opção desligada o X fecha o Vox. O Windows 11 põe ícones novos na área escondida (seta ^) até a pessoa fixá-los.
 
 ### Renderer (`renderer.js`)
@@ -199,7 +196,7 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 - Campos da tela de login: `#server-url`, `#server-apply`, `#server-status`. Aplicar, Enter no campo, **Entrar** e **Criar conta** salvam o endereço e trocam de servidor sem recarregar a tela (`applyServerUrl`, `connectTo`, `ensureServer`). Até a 1.5.6 só Aplicar salvava: quem digitava o endereço e ia direto em Entrar caía no 127.0.0.1 e o endereço se perdia.
 - WebRTC:
   - Topologia **P2P mesh**: um `RTCPeerConnection` por participante.
-  - STUN do Google sempre; retransmissão (TURN) opcional, configurada pelo host em Configurações → Servidor → *Retransmissão para redes difíceis* (`relay.js`). O host manda a lista em `ice-servers` (no login e quando muda; a da Cloudflare de novo a cada 6 h, antes de vencer). O cliente monta `peerConfig()` com ela e atualiza as conexões abertas com `setConfiguration`, que valem no próximo reinício do ICE. A rota direta continua preferida (`iceTransportPolicy: 'all'`); `localStorage['vox-ice-policy'] = 'relay'` força a retransmissão (só para testes). Membros mostra "Conectado · N ms · retransmitido" quando a rota passa por ela. Evento novo e opcional: não mudou o protocolo.
+  - STUN do Google sempre; retransmissão (TURN) opcional, configurada no servidor por variáveis de ambiente (`src/server/relay.js`, `cli.js`; até a 1.6.x era em Configurações → Servidor do app do host). O host manda a lista em `ice-servers` (no login e quando muda; a da Cloudflare de novo a cada 6 h, antes de vencer). O cliente monta `peerConfig()` com ela e atualiza as conexões abertas com `setConfiguration`, que valem no próximo reinício do ICE. A rota direta continua preferida (`iceTransportPolicy: 'all'`); `localStorage['vox-ice-policy'] = 'relay'` força a retransmissão (só para testes). Membros mostra "Conectado · N ms · retransmitido" quando a rota passa por ela. Evento novo e opcional: não mudou o protocolo.
   - **Medido** com duas instâncias, um TURN local de teste (node-turn) e a rota forçada: conectou só pela retransmissão (candidato `relay`), voz e som nos dois sentidos; sem a retransmissão, a mesma rota forçada não conectou. O Chromium não usa um TURN em 127.0.0.1: o teste precisa do IP da rede local. **Não verificado:** com a Cloudflare de verdade e entre redes diferentes.
   - Aviso de volume zerado (`silencedIcon`, `VoxVolumeBoost.silencedFor`): ícone de volume cortado na lista da voz, em Membros e no nome do quadro quando a voz de alguém está a 0% (ou a transmissão, enquanto a pessoa transmite) só neste PC; clicar abre o cartão de perfil. `refreshSilenced` atualiza ao mexer nas barras sem redesenhar a grade.
   - Um transceiver de vídeo é criado mesmo com a câmera desligada, para permitir `replaceTrack` depois sem renegociação.
@@ -348,29 +345,14 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 
 ### Caminhos
 
-Em desenvolvimento (`app.isPackaged === false`):
+Os dados ficam na pasta `VOX_DATA_DIR` do servidor (`src/server/cli.js`):
 
 ```text
-C:\Users\Usuario\Documents\vox\users.json
-C:\Users\Usuario\Documents\vox\messages.json
-C:\Users\Usuario\Documents\vox\servers.json
-C:\Users\Usuario\Documents\vox\friends.json
+Nuvem (Oracle):        /var/lib/vox   (backup diário em /var/backups/vox, cópia no PC em Documentsox-backups)
+npm run server local:  <projeto>\dados
 ```
 
-No app instalado:
-
-```text
-C:\Users\Usuario\AppData\Roaming\Vox\users.json
-C:\Users\Usuario\AppData\Roaming\Vox\messages.json
-C:\Users\Usuario\AppData\Roaming\Vox\servers.json
-C:\Users\Usuario\AppData\Roaming\Vox\friends.json
-```
-
-Código relevante:
-
-```js
-const DATA_DIR = app.isPackaged ? app.getPath('userData') : __dirname;
-```
+Até a 1.6.x o app do Windows guardava os mesmos arquivos em `%APPDATA%\Vox` (instalado) ou na raiz do projeto (desenvolvimento); eles continuam lá, sem uso (a nuvem recebeu uma cópia em 2026-11-30).
 
 ### Formato
 
@@ -406,7 +388,7 @@ Em `users.json`, `avatar` (opcional) é o arquivo da foto em `avatars/`. `sessio
 
 ### Preferências no localStorage
 
-- `vox-server-url` (endereço do servidor ou link fixo `https://gist.github.com/<dono>/<id>`), `vox-server-resolved` (último endereço lido do link fixo)
+- `vox-server-url` (endereço do servidor ou link fixo `https://gist.github.com/<dono>/<id>`; ausente = `VoxAddress.DEFAULT_LINK`), `vox-server-resolved` (último endereço lido do link fixo), `vox-server-local-migrado` (marca da troca única de `127.0.0.1`/`localhost` salvo pelo padrão, na 1.7.0)
 - `vox-last-server` (último servidor aberto), `vox-last-channels` (último canal por servidor)
 - `audioInputId`, `audioOutputId`, `monitorEnabled`
 - `vox-noise-suppression` (`off`, `browser`, `strong`; padrão `strong`)
@@ -435,7 +417,7 @@ Ficam no perfil do Electron em `%APPDATA%\Vox` (no macOS em desenvolvimento: `~/
 - Nunca apagar `users.json`, `messages.json`, `servers.json` ou `friends.json` sem autorização explícita.
 - Ao testar cadastro, remover a conta de teste depois e restaurar o estado.
 - Não usar PowerShell 5.1 `Set-Content -Encoding UTF8` para editar JSON: ele adiciona BOM. O leitor remove BOM, mas o ideal é gravar sem BOM com Node (`fs.writeFileSync`) ou com a ferramenta de edição.
-- O instalador não deve incluir dados de usuário (`retransmissao.json` e `sessao.json` ficam só na `userData`; `users.json`, `messages.json`, `servers.json`, `friends.json`, `sessions.json`, `music-history.json`, `soundboard.json`, `uploads/`, `avatars/`, `soundboard/`), `tools/`, `AGENTS.md`, o `.bat` do túnel nem `.claude/` (worktrees de outras sessões).
+- O instalador não deve incluir dados de usuário (`sessao.json` fica só na `userData`; `users.json`, `messages.json`, `servers.json`, `friends.json`, `sessions.json`, `music-history.json`, `soundboard.json`, `uploads/`, `avatars/`, `soundboard/`), `tools/`, `AGENTS.md`, `deploy/`, `dados/` nem `.claude/` (worktrees de outras sessões).
 
 ## 6. Invariantes do produto
 
@@ -486,37 +468,18 @@ Não remova isso sem testar. Consequências atuais:
 - o electron-builder não grava ícone nem versão no `Vox.exe`: quem faz isso é `scripts/after-pack.js` (hook `afterPack`, com o pacote `rcedit`). **Medido:** `Vox.exe` e `Vox-Setup-*.exe` saem com o ícone do Vox e versão no arquivo;
 - SmartScreen pode avisar.
 
-### Porta 3000
+### Servidor da nuvem
 
-- Só uma instância deve usar a porta.
-- Feche o app instalado antes de rodar `npm start`.
-- Feche o app de desenvolvimento antes de abrir o instalado.
-- `main.js` tem `server.on('error')` para logar conflito de porta, mas não resolve dados divergentes entre dev e instalado.
+- Desde a 1.7.0 o app não tem servidor embutido: a porta 3000 só é usada por `npm run server` (teste local) e, na nuvem, atrás do Caddy.
+- Mudou algo em `src/server/`, `src/shared/` ou `src/renderer/`? A nuvem também entrega a interface web: depois do merge, atualize `/opt/vox` (`deploy/oracle/LEIAME.md` → *Atualizar o servidor*).
+- O servidor da nuvem tem backup diário e uma carga leve de CPU contra a recuperação por ociosidade da Oracle (ver `deploy/oracle/LEIAME.md`).
 
-### Dados separados
+### Link fixo e link do site
 
-O app instalado e o de desenvolvimento usam pastas diferentes. Copiar código não copia dados. Se precisar migrar:
-
-```powershell
-Copy-Item users.json "$env:APPDATA\Vox\users.json" -Force
-Copy-Item messages.json "$env:APPDATA\Vox\messages.json" -Force
-```
-
-Pare o app antes de copiar.
-
-### Túnel
-
-- O túnel gratuito do Cloudflare muda de URL quando reinicia.
-- Não hardcodar a URL do túnel no código.
-- Botão "Abrir para amigos" (Configurações → Servidor): `tunnel.js` no processo principal roda `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:3000`, lê o endereço do log (`parseTunnelUrl`, ignora `api.trycloudflare.com`), reabre sozinho se cair e fecha com o app. Procura o binário em `tools/` (desenvolvimento) e em `%APPDATA%\Vox\tools`; se não houver, baixa da release oficial da Cloudflare no GitHub. Só fica habilitado quando o servidor do cliente é `127.0.0.1`/`localhost`.
-- **Medido:** o endereço novo leva ~60 s para resolver no DNS deste PC (o túnel já está pronto antes disso).
-- O host continua usando `http://127.0.0.1:3000`; o amigo usa a URL pública ou o link fixo.
-- **Link fixo** (Configurações → Servidor): o host conecta um token do GitHub (só a permissão `gist`); `address-publisher.js` grava o endereço do túnel no Gist sempre que ele muda (`onStatus` do túnel com `state: 'on'`). O amigo cola o link do Gist no campo Servidor: o renderer cria o socket com `autoConnect: false`, lê o Gist pela API (`api.github.com/gists/<id>`, reserva no link raw com `?t=`) e conecta; a cada `connect_error` relê o Gist (no máximo a cada 20 s) e troca `socket.io.uri`, que a próxima tentativa de reconexão já usa. **Medido** com duas instâncias e Gist falso via CDP: troca de endereço reconectou em ~23 s.
-- **Link do site** (navegador): Configurações → Servidor mostra, com o link fixo ligado, o link da página fixa (`siteLinkOf`). O site servido pelo host guarda o `?fixo=` (`vox-site-ref`, tira da barra de endereço) e, sem servidor por 20 s (`armSiteReturn` em `connect_error`/`disconnect`, cancelado no `connect`), volta para a página fixa com `?de=<origem>`. **Medido** com o Gist e o túnel reais (página fixa servida localmente, API do GitHub já no limite, então pela reserva raw): o link abriu o endereço https do túnel com microfone liberado; derrubando o `cloudflared`, o Gist recebeu o endereço novo em 10 s e a aba do amigo voltou sozinha e reconectou no endereço novo em ~45 s. A conta precisa ser entrada de novo (login salvo por origem). **Não verificado:** no GitHub Pages de verdade (só existe depois do merge e de ligar o Pages).
-- `autoTunnel` (opção *Abrir para amigos sempre que o Vox iniciar*, ligada ao conectar o link fixo): `main.js` abre o túnel quando o servidor começa a escutar, inclusive no início escondido com o Windows. **Medido:** com `--hidden` o túnel abriu sozinho.
-- **Medido com o GitHub real:** conectar criou um Gist secreto com o endereço atual do túnel, e um Vox isolado só com o link fixo conectou pelo túnel em 2 s. Token falso: o GitHub recusou com 401, mostrado na tela. **Não verificado com o túnel real:** a troca de endereço (fechar e reabrir o túnel) com amigos conectados.
-- O túnel carrega Socket.io (login, chat, presença, sinalização), **não** carrega áudio/vídeo.
-- Sem a retransmissão (TURN) ligada no host, chamadas entre redes restritivas podem falhar.
+- O link fixo é um Gist (`vox-endereco.json`) com o endereço do servidor: o renderer cria o socket com `autoConnect: false`, lê o Gist pela API (`api.github.com/gists/<id>`, reserva no link raw com `?t=`) e conecta; a cada `connect_error` relê o Gist (no máximo a cada 20 s) e troca `socket.io.uri`. Para mudar o servidor de lugar, edite o Gist à mão: todos acham o novo sozinhos.
+- Até a 1.6.x o app do host gravava no Gist o endereço do túnel da Cloudflare (`tunnel.js`, `address-publisher.js`, aba Configurações → Servidor). Saiu na 1.7.0: um app antigo com o link fixo ligado sobrescreveria o Gist com o túnel (desligado em `link-fixo.json` no PC do usuário).
+- Link do site (navegador): página fixa no GitHub Pages (`pages/`) que lê o Gist e leva ao endereço https. O site servido guarda o `?fixo=` (`vox-site-ref`) e, sem servidor por 20 s (`armSiteReturn`), volta para a página fixa com `?de=<origem>`. O menu **Convidar** mostra o link do site (`inviteSiteLink`) e copia "link + código".
+- Login: o campo Servidor fica em *Trocar de servidor* (`#server-advanced`); vazio + Aplicar volta ao padrão. Na primeira abertura da 1.7.0, `127.0.0.1`/`localhost` salvo vira o padrão (o servidor local não existe mais).
 
 ### Áudio
 
@@ -563,7 +526,7 @@ Antes de considerar uma alteração concluída:
 2. Abrir em desenvolvimento e conferir:
    - título da janela **Vox**;
    - tela de login;
-   - porta 3000 ativa;
+   - conecta no servidor da nuvem pelo link fixo (sem mexer no campo Servidor);
    - console sem exceções.
 3. Testar câmera:
    - entra sem track de vídeo;
@@ -581,7 +544,7 @@ Antes de considerar uma alteração concluída:
 
 ## 9. Estado atual conhecido
 
-- Versão em `package.json`: `1.6.0` (Electron 45.2.1, electron-updater 6). A 1.6.0 acrescenta a versão web/celular servida pelo host (ver “Versão web e celular”). A 1.5.3 acrescentou a versão na tela; a 1.5.4, o login sem entrar sozinho na voz e a barra de progresso da atualização; a 1.5.5, os efeitos de voz, os temas especiais (Azulejo e Rádio), o avatar no lugar do tile preto e a correção dos dois instaladores ao mesmo tempo; a 1.5.6, a voz num elemento próprio (ver “WebRTC”); a 1.5.7, o cartão de perfil, os volumes separados de voz e transmissão até 200%, o login mantido e o último servidor salvo também pelo botão Entrar; a 1.5.8, o aviso de volume zerado, a retransmissão (TURN) e o teste temporário dos prints do LoL Arena (**medido** no PC do usuário com o jogo de verdade, na Ferramenta de Treino: a morte gerou o print no canal). As releases `v1.5.5` e `v1.5.6` foram publicadas primeiro só com o `.exe`: enquanto a mais recente não tem `latest.yml`, o atualizador de todos recebe 404. A `1.5.1` foi gerada fora do Git e publicada só com o `.exe` (sem `latest.yml` nem `.blockmap`), então o atualizador não a encontra; quem tem a 1.5.0 ou a 1.5.1 passa a receber a 1.5.2 se a release dela tiver os três arquivos. `PROTOCOL_VERSION` `6` (a 5 era a 1.4.0). Servidores, amigos, mensagens e chamadas diretas já implementados e testados; quem usa o 1.4.0 precisa atualizar para entrar.
+- Versão em `package.json`: `1.7.0` (Electron 45.2.1, electron-updater 6). A 1.7.0 tira o servidor embutido, o túnel, o publicador do link fixo e a aba Servidor, e o padrão do campo Servidor passa a ser o link fixo da nuvem. A 1.6.0 acrescentou a versão web/celular servida pelo host (ver “Versão web e celular”). A 1.5.3 acrescentou a versão na tela; a 1.5.4, o login sem entrar sozinho na voz e a barra de progresso da atualização; a 1.5.5, os efeitos de voz, os temas especiais (Azulejo e Rádio), o avatar no lugar do tile preto e a correção dos dois instaladores ao mesmo tempo; a 1.5.6, a voz num elemento próprio (ver “WebRTC”); a 1.5.7, o cartão de perfil, os volumes separados de voz e transmissão até 200%, o login mantido e o último servidor salvo também pelo botão Entrar; a 1.5.8, o aviso de volume zerado, a retransmissão (TURN) e o teste temporário dos prints do LoL Arena (**medido** no PC do usuário com o jogo de verdade, na Ferramenta de Treino: a morte gerou o print no canal). As releases `v1.5.5` e `v1.5.6` foram publicadas primeiro só com o `.exe`: enquanto a mais recente não tem `latest.yml`, o atualizador de todos recebe 404. A `1.5.1` foi gerada fora do Git e publicada só com o `.exe` (sem `latest.yml` nem `.blockmap`), então o atualizador não a encontra; quem tem a 1.5.0 ou a 1.5.1 passa a receber a 1.5.2 se a release dela tiver os três arquivos. `PROTOCOL_VERSION` `6` (a 5 era a 1.4.0). Servidores, amigos, mensagens e chamadas diretas já implementados e testados; quem usa o 1.4.0 precisa atualizar para entrar.
 - Atualização automática (`setupAutoUpdate` em `main.js`, só no app instalado): procura na release mais recente do GitHub ao abrir e a cada 4 h, baixa sozinha e mostra `#update-banner` (na tela principal) e `#auth-update` (no login) com barra de progresso, porcentagem, MB baixados e velocidade (`download-progress`); estados `downloading`, `ready`, `installing` (depois de "Reiniciar e atualizar", 400 ms antes de `quitAndInstall`) e `error` (só se o download cair no meio). Instala **só** pelo botão "Reiniciar e atualizar", em modo silencioso, e reabre o Vox (`quitAndInstall(true, true)`); `autoInstallOnAppQuit` fica desligado. **Medido:** sem `latest.yml` na release (caso da v1.2.0 publicada hoje) só registra erro 404 no log, sem afetar o app. Versões até 1.3.0 não têm o atualizador: instalar a 1.4.0 à mão uma vez. **Medido** na 1.5.1 → 1.5.2: a atualização instalou, mas o instalador mostrou "Falha ao desinstalar os arquivos do aplicativo antigo… : 2" (causa não confirmada; provável segunda execução do instalador com o Vox novo já aberto). Causa encontrada na 1.5.3 → 1.5.4: com `autoInstallOnAppQuit`, sair do Vox instalava escondido (~30 s); a pessoa abria o Vox de novo, a versão antiga achava a atualização baixada e disparava um segundo instalador, que falhava ao remover a pasta em uso. Correção (1.5.5): instalar só pelo botão e, ao abrir com um `Vox-Setup*.exe` rodando (`updateInstallerRunning`, via `tasklist`), mostrar "O Vox está sendo atualizado" e sair; com `--updated` (o instalador reabrindo o app) passa direto.
 - Versão na tela: `app-version` (IPC síncrono, registrado no topo de `main.js` antes da janela) → `electronAPI.appVersion` → `#app-version-corner` (canto inferior direito, no login e na tela principal) e cabeçalho das Configurações. Em `npm start` aparece "(desenvolvimento)".
 - O pacote `electron` 45 não tem script de instalação: o `electron.exe` é baixado na primeira vez que `npm start` roda (ou com `node node_modules/electron/install.js`). Exige Node ≥ 22.12.

@@ -1,7 +1,7 @@
 // Servidor do Vox: contas, mensagens, servidores, amigos, presença, voz (sinalização), música,
-// soundboard e o site. É o mesmo no app do Windows (main.js chama createVoxServer) e na nuvem
-// (src/server/cli.js, Node puro). Não usa nada do Electron: o que muda entre os dois lugares
-// (pasta de dados, retransmissão TURN e como os segredos dela são guardados) vem por parâmetro.
+// soundboard e o site. Roda na nuvem pelo src/server/cli.js (Node puro; até a 1.6.x também
+// rodava dentro do app do Windows). Não usa nada do Electron: pasta de dados e retransmissão
+// TURN vêm por parâmetro.
 const path = require('path');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -24,7 +24,7 @@ const { createSessionStore } = require('../main/sessions');
 const { createWebApp } = require('../main/web-app.js');
 
 // dataDir: onde ficam users.json, messages.json etc. rootDir: raiz do projeto (o site sai de
-// src/renderer, src/shared e assets). relay: createRelay (src/main/relay.js) já configurado.
+// src/renderer, src/shared e assets). relay: createRelay (src/server/relay.js) já configurado.
 // log: (nível, ...args) para trocar o console (os testes calam).
 function createVoxServer({ dataDir, rootDir, relay, log }) {
   const DATA_DIR = dataDir;

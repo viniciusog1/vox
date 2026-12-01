@@ -50,7 +50,30 @@
     return !!cand && cand.candidateType === 'relay';
   }
 
-  const api = { DEFAULT_STUN, cleanIceServers, withDefaults, hasRelay, parseManual, usesRelay };
+  // Quantos caminhos (candidatos ICE) este navegador consegue para a voz. Zero = WebRTC bloqueado
+  // por uma proteção do navegador (no Brave, "WebRTC IP handling policy" em "Disable non-proxied
+  // UDP"): a chamada mostra todo mundo, mas ninguém se ouve. createPc() devolve um RTCPeerConnection.
+  async function countRoutes(createPc, timeoutMs = 4000) {
+    let pc;
+    try { pc = createPc(); } catch (e) { return 0; }
+    let count = 0;
+    try {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, timeoutMs);
+        pc.onicecandidate = (e) => {
+          if (e.candidate && e.candidate.candidate) count++;
+          else { clearTimeout(timer); resolve(); } // null = coleta terminou
+        };
+        pc.createDataChannel('vox-teste');
+        pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => { clearTimeout(timer); resolve(); });
+      });
+    } finally {
+      try { pc.close(); } catch (e) { /* já fechado */ }
+    }
+    return count;
+  }
+
+  const api = { DEFAULT_STUN, cleanIceServers, withDefaults, hasRelay, parseManual, usesRelay, countRoutes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.VoxIce = api;
 })();

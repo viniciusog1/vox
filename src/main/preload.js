@@ -17,11 +17,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onTrayToggleMic: (cb) => ipcRenderer.on('tray-toggle-mic', () => cb()),
   flashFrame: (on) => ipcRenderer.send('flash-frame', !!on),
 
-  tunnelStart: () => ipcRenderer.invoke('tunnel-start'),
-  tunnelStop: () => ipcRenderer.invoke('tunnel-stop'),
-  tunnelStatus: () => ipcRenderer.invoke('tunnel-status'),
-  onTunnelStatus: (cb) => ipcRenderer.on('tunnel-status', (event, s) => cb(s)),
-
   // LoL Arena (teste temporário)
   arenaStatus: () => ipcRenderer.invoke('arena-status'),
   arenaEnable: (on) => ipcRenderer.invoke('arena-enable', !!on),
@@ -31,23 +26,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   arenaPreview: () => ipcRenderer.invoke('arena-preview'),
   onArenaStatus: (cb) => ipcRenderer.on('arena-status', (event, s) => cb(s)),
   onArenaShot: (cb) => ipcRenderer.on('arena-shot', (event, shot) => cb(shot)),
-
-  relayStatus: () => ipcRenderer.invoke('relay-status'),
-  relayConfigure: (cfg) => ipcRenderer.invoke('relay-configure', {
-    mode: String((cfg && cfg.mode) || ''),
-    keyId: String((cfg && cfg.keyId) || ''),
-    apiToken: String((cfg && cfg.apiToken) || ''),
-    urls: String((cfg && cfg.urls) || ''),
-    username: String((cfg && cfg.username) || ''),
-    credential: String((cfg && cfg.credential) || '')
-  }),
-
-  addressStatus: () => ipcRenderer.invoke('address-status'),
-  addressConnect: (token) => ipcRenderer.invoke('address-connect', String(token || '')),
-  addressDisconnect: () => ipcRenderer.invoke('address-disconnect'),
-  setAutoTunnel: (on) => ipcRenderer.invoke('address-auto-tunnel', !!on),
-  openTokenPage: () => ipcRenderer.send('address-token-page'),
-  onAddressStatus: (cb) => ipcRenderer.on('address-status', (event, s) => cb(s)),
 
   savedLoginGet: (server) => ipcRenderer.invoke('saved-login-get', String(server || '')),
   savedLoginSet: (server, login) => ipcRenderer.invoke('saved-login-set', String(server || ''), login),
