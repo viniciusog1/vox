@@ -148,3 +148,29 @@ test('renderer usa a lista do host, mostra a rota e o host só manda para quem e
   assert.match(src('server', 'cli.js'), /VOX_CF_TURN_KEY_ID/);
   assert.doesNotMatch(src('main', 'main.js'), /createRelay|createVoxServer/);
 });
+
+// RTCPeerConnection falso: entrega os candidatos dados e depois null (fim da coleta).
+function fakePc(cands, { never = false } = {}) {
+  const pc = { closed: false, onicecandidate: null,
+    createDataChannel() {},
+    async createOffer() { return { type: 'offer', sdp: '' }; },
+    async setLocalDescription() {
+      if (never) return;
+      setTimeout(() => {
+        for (const c of cands) pc.onicecandidate({ candidate: { candidate: c } });
+        pc.onicecandidate({ candidate: null });
+      }, 5);
+    },
+    close() { pc.closed = true; } };
+  return pc;
+}
+
+test('caminhos para a voz: conta os candidatos; zero quando o navegador bloqueia o WebRTC', async () => {
+  const { countRoutes } = require('../src/shared/ice-servers.js');
+  const ok = fakePc(['candidate:1 1 udp 1 x.local 1 typ host', 'candidate:2 1 udp 1 1.2.3.4 2 typ srflx']);
+  assert.equal(await countRoutes(() => ok), 2);
+  assert.equal(ok.closed, true);
+  assert.equal(await countRoutes(() => fakePc([])), 0); // Brave com "Disable non-proxied UDP"
+  assert.equal(await countRoutes(() => fakePc([], { never: true }), 30), 0); // nem termina: tempo esgota
+  assert.equal(await countRoutes(() => { throw new Error('sem WebRTC'); }), 0);
+});

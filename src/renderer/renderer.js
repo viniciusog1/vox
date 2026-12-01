@@ -1440,6 +1440,21 @@ function joinText(room) {
 /* ================= CANAL DE VOZ ================= */
 let joinToken = 0;
 
+// O navegador consegue algum caminho para a voz? Sem nenhum (proteção do Brave, por exemplo),
+// a chamada mostra todo mundo e ninguém se ouve: avisa como liberar. Testa uma vez por página.
+const webrtcBanner = document.getElementById('webrtc-banner');
+let voiceRoutePromise = null;
+async function checkVoiceRoute() {
+  if (!voiceRoutePromise) voiceRoutePromise = VoxIce.countRoutes(() => new RTCPeerConnection(peerConfig()));
+  const routes = await voiceRoutePromise;
+  if (routes > 0 || !currentVoiceRoom) return;
+  document.getElementById('webrtc-banner-text').textContent = navigator.brave
+    ? 'O Brave está bloqueando a voz: ninguém te ouve e você não ouve ninguém. Abra brave://settings/privacy, troque "Política de IP do WebRTC" (WebRTC IP handling policy) para "Padrão" e recarregue a página. Ou use o app do Vox.'
+    : 'Este navegador está bloqueando a conexão de voz (WebRTC): ninguém te ouve e você não ouve ninguém. Confira extensões ou proteções de privacidade, ou use o app do Vox.';
+  webrtcBanner.classList.remove('hidden');
+}
+document.getElementById('webrtc-banner-close').addEventListener('click', () => webrtcBanner.classList.add('hidden'));
+
 async function joinVoice(room) {
   if (!isVoiceRoom(room) || room === currentVoiceRoom) return;
 
@@ -1470,6 +1485,7 @@ async function joinVoice(room) {
   soundRoster = null; // a próxima lista é a do canal novo: toca só a minha entrada
   socket.emit('join-voice', room);
   VoxAppCall.update(roomDisplayName(room)); // app Android: segura a chamada fora da tela
+  checkVoiceRoute();
   sendStatus();
   updateMonitor();
 
@@ -4257,6 +4273,7 @@ function stopLocalMedia() {
 function leaveVoice() {
   ++joinToken; // cancela uma entrada em voz ainda em andamento
   ++voiceLeaves; // pedidos de câmera/tela/microfone em andamento descartam o que chegar
+  webrtcBanner.classList.add('hidden');
 
   // Seletor de tela aberto ou por abrir: cancela o pedido
   if (pendingShare) {
