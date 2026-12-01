@@ -148,6 +148,7 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 | `AGENTS.md` | Este guia. |
 | `tools/cloudflared.exe` | Cloudflare Tunnel para o host. Não faz parte do instalador. |
 | `IniciarTunelVox.bat` | Inicia o túnel no host. Não faz parte do instalador. |
+| `deploy/oracle/` | Servidor 24/7 na Oracle Cloud Always Free (`https://163-176-78-237.sslip.io`): `vox.service`, `Caddyfile`, backup diário (`vox-backup.sh` + `.timer`, 14 em `/var/backups/vox`; `copiar-backup.ps1` copia para `Documentsox-backups` no PC do host, tarefa agendada) e `vox-ativo.service` (carga leve de CPU para a Oracle não recuperar a máquina por ociosidade). Passo a passo e medições em `LEIAME.md`. Fora do instalador. |
 
 ## 4. Arquitetura
 

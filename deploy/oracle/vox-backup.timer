@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup diário dos dados do Vox (07:00 UTC = 04:00 em Brasília)
+
+[Timer]
+OnCalendar=*-*-* 07:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

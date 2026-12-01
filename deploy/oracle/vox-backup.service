@@ -1,0 +1,6 @@
+[Unit]
+Description=Backup dos dados do Vox
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vox-backup
