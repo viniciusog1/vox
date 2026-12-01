@@ -1,2 +1,2 @@
-# Scripts de shell rodam no bash (Git Bash, Linux da nuvem): sempre LF, senão o  quebra
+# Scripts de shell rodam no bash (Git Bash, Linux da nuvem): sempre LF, senão o CR do Windows quebra
 *.sh text eol=lf
