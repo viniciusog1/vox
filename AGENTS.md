@@ -76,6 +76,13 @@ Saída: `dist\Vox-Setup-<versão>.exe`, `.blockmap` e `latest.yml` (versão de `
 - Para testar sem instalar: `dist\win-unpacked\Vox.exe`.
 - O app instalado é um snapshot; alterações no código só aparecem depois de rodar `npm run dist` e reinstalar.
 
+### Skills do projeto (`.claude/skills/`)
+
+- `vox-teste-local`: chamada de teste local e descartável (servidor temporário, app e/ou site com microfone simulado, mede se todos se ouvem). `node .claude/skills/vox-teste-local/scripts/chamada.js --modo app-site`.
+- `vox-producao`: saúde da nuvem (`saude.sh`) e atualização com backup e volta automática (`atualizar.sh [--simular]`).
+- `vox-release`: build conferido (`conferir-build.js`), campos da release para o usuário copiar (`campos-release.js`) e conferência depois de publicada (`conferir-publicada.sh`).
+- `vox-pr`: branch, commits, `estado-pr.js` antes de cada push e `link-pr.js` com o PR preenchido. PRs e releases: mandar link e texto, nunca abrir o navegador do usuário.
+
 ## 3. Mapa de arquivos
 
 O código fica em `src/`, em três pastas:

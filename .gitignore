@@ -42,3 +42,7 @@ IniciarTunelVox.bat
 
 # Mockups do brainstorming
 .superpowers/
+
+# Claude Code: worktrees e configurações locais (as skills em .claude/skills/ vão para o Git)
+.claude/worktrees/
+.claude/settings.local.json
