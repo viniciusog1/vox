@@ -20,6 +20,7 @@
       "!users.json",
       "!dados/**",
       "!deploy/**",
+      "!pages/**",
       "!messages.json",
       "!uploads/**",
       "!avatars/**",
