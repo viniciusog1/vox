@@ -143,6 +143,7 @@ Na raiz ficam só `assets/`, `build/`, `deploy/`, `docs/`, `mobile/`, `pages/`, 
 | `servers.json`, `friends.json` | Dados de desenvolvimento dos servidores e das amizades/pedidos. Ficam ao lado de `users.json`, fora do Git e do instalador. |
 | `README.md` | Documentação para o usuário final. |
 | `AGENTS.md` | Este guia. |
+| `deploy/oracle/` | Servidor 24/7 na Oracle Cloud Always Free (`https://163-176-78-237.sslip.io`): `vox.service`, `Caddyfile`, backup diário (`vox-backup.sh` + `.timer`, 14 em `/var/backups/vox`; `copiar-backup.ps1` copia para `Documentsox-backups` no PC do host, tarefa agendada) e `vox-ativo.service` (carga leve de CPU para a Oracle não recuperar a máquina por ociosidade). Passo a passo e medições em `LEIAME.md`. Fora do instalador. |
 
 ## 4. Arquitetura
 
