@@ -23,9 +23,9 @@
 
 | | |
 | --- | --- |
-| 🖥️ **Sem nuvem** | O PC de quem hospeda é o servidor. Contas, mensagens e servidores ficam nele. |
+| ☁️ **Servidor próprio** | Um servidor do Vox fica no ar 24/7 numa máquina grátis da Oracle Cloud. Contas, mensagens e servidores ficam nele. |
 | 🔗 **Conexão direta** | Voz, vídeo e tela vão de um PC para o outro (WebRTC), sem passar por servidor. |
-| 🌍 **Pela internet** | Um clique abre um túnel gratuito da Cloudflare para os amigos entrarem. |
+| 🌍 **Pela internet** | O app já entra no servidor sozinho; pelo navegador, é só abrir o link do site. |
 | 💸 **Grátis** | Nenhum serviço pago, nenhuma assinatura. |
 
 ---
@@ -92,9 +92,8 @@
 ### 🔌 Conexão
 - 🔄 **Reconecta sozinho** se a conexão cair — volta para o mesmo canal e a mesma voz
 - ⬆️ **Atualização automática** pelas releases do GitHub
-- 🌍 Botão **Abrir para amigos**: túnel da Cloudflare com o endereço para copiar
 - 🔔 Notificações do Windows (todas, só menções ou nunca)
-- 🕐 Fica **ao lado do relógio** do Windows: fechar a janela não derruba a voz nem o servidor (dá para desligar em Configurações → Conta)
+- 🕐 Fica **ao lado do relógio** do Windows: fechar a janela não derruba a voz (dá para desligar em Configurações → Conta)
 - 🚀 **Abre sozinho com o Windows**, direto ao lado do relógio (dá para desligar em Configurações → Conta)
 
 ---
@@ -115,71 +114,33 @@
 
 ## 🤝 Jogar com amigos
 
-Uma pessoa **hospeda** (deixa o Vox aberto no PC dela). Os outros se conectam a ela.
+O Vox tem um servidor próprio, no ar 24/7 na nuvem (de graça, na Oracle Cloud). Ninguém precisa deixar o PC ligado.
 
-### 🏠 Mesma rede (Wi-Fi ou cabo)
-
-1. 🖥️ **Host:** abra o Vox e entre normalmente.
-2. 🔍 Descubra o IP do PC com `ipconfig` (ex.: `192.168.1.15`).
-3. 🧑‍🤝‍🧑 **Amigo:** na tela de login, campo **Servidor**, digite `http://192.168.1.15:3000` e clique em **Aplicar**.
-4. ✅ O amigo cria a conta e já cai na **Casa dos Amigos**.
-
-<details>
-<summary>🧱 A conexão não funciona? Libere a porta 3000 no firewall</summary>
-
-Se o Windows perguntar, permita o Vox em **Redes privadas**. Se a rede estiver como **Pública**, rode no PowerShell como administrador:
-
-```powershell
-New-NetFirewallRule -DisplayName "Vox 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private,Public
-```
-
-Use o perfil `Public` só durante o teste e numa rede confiável.
-
-</details>
-
-### 🌍 Casas diferentes (internet)
-
-1. ⚙️ **Host:** Configurações → aba **Servidor** → **Abrir para amigos**.
-2. 📋 Clique em **Copiar** e mande o endereço (`https://algo.trycloudflare.com`).
-3. 🧑‍🤝‍🧑 **Amigo:** cola o endereço no campo **Servidor** e clica em **Aplicar**.
+1. 🖥️ **Windows:** instale o Vox. Ele já entra no servidor sozinho: é só criar a conta.
+2. 🧑‍🤝‍🧑 A conta nova já cai na **Casa dos Amigos**. Para outros servidores, peça o código em **Convidar** (menu do servidor) e cole em **+** na barra da esquerda.
 
 > [!NOTE]
-> - ⏳ Um endereço novo leva cerca de **1 minuto** para começar a funcionar.
-> - 🔁 O endereço muda toda vez que o túnel abre. Para não mandar um novo toda vez, use o **link fixo** (abaixo).
-> - 📦 Na primeira vez, o Vox baixa o `cloudflared` oficial (~60 MB).
-> - 🖥️ O host continua usando `http://127.0.0.1:3000`.
-
-#### 🔗 Link fixo (mande uma vez só)
-
-O Vox grava o endereço atual do túnel num **Gist secreto** do GitHub do host (grátis), e o Vox dos amigos lê esse Gist sozinho. Os amigos não instalam nada além do Vox.
-
-1. ⚙️ **Host:** Configurações → **Servidor** → **Criar um token no GitHub**. Deixe marcada só a caixa **gist** e, em *Expiration*, escolha **No expiration**.
-2. 📋 Cole o token, clique em **Conectar** e depois em **Copiar** para pegar o link fixo (`https://gist.github.com/…`).
-3. 🧑‍🤝‍🧑 **Amigo:** cola o link fixo no campo **Servidor** do login, **uma única vez**.
-
-> [!NOTE]
-> O link do site (para quem usa o navegador) vem de uma página do GitHub Pages deste repositório. Quem publica o Vox precisa ligar uma vez: **Settings → Pages → Source: GitHub Actions** no GitHub; o workflow *Página fixa* publica a página a cada mudança no `main`.
-
-Com o link fixo, o túnel abre sozinho junto com o Vox (dá para desligar em *Abrir para amigos sempre que o Vox iniciar*). Se o túnel reabrir com outro endereço, o Vox dos amigos acha o novo e reconecta sozinho, em cerca de 1 minuto. O token fica guardado cifrado pelo Windows neste PC.
+> O padrão é o **link fixo** (`https://gist.github.com/viniciusog1/…`): um arquivo que guarda o endereço atual do servidor. Se um dia o servidor mudar de lugar, basta trocar o endereço nesse arquivo e todos acham o novo sozinhos. Para usar outro servidor do Vox, abra **Trocar de servidor** no login.
 
 ### 📱 Pelo navegador ou celular (sem instalar)
 
-O Vox do host também serve o Vox pelo navegador: é só abrir o **endereço do túnel** (`https://algo.trycloudflare.com`) no Chrome, Edge, Safari ou Firefox, no PC ou no celular.
+Abra o **link do site** (em **Convidar**, no menu do servidor): `https://viniciusog1.github.io/vox/#viniciusog1/…`. Funciona no Chrome, Edge, Safari ou Firefox, no PC ou no celular.
 
 - 💬 Chat, voz, câmera, música, soundboard, amigos e chamadas diretas funcionam igual.
-- 📲 No celular, a tela vira uma coluna: **☰** abre servidores e canais, o ícone de pessoas abre Membros. Para virar um ícone na tela inicial: menu do navegador → **Adicionar à tela inicial** (Android) ou **Compartilhar → Adicionar à Tela de Início** (iPhone).
-- 🔒 Precisa ser o endereço **https** do túnel: pelo `http://192.168…` da rede local o navegador bloqueia microfone e câmera (só o próprio PC do host pode usar `http://127.0.0.1:3000`).
+- 📲 No celular, a tela vira uma coluna: **☰** abre servidores e canais, o ícone de pessoas abre Membros. Para virar um ícone na tela inicial, abra o link com `?instalar` antes do `#` (`…/vox/?instalar#…`) e use o menu do navegador → **Adicionar à tela inicial** (Android) ou **Compartilhar → Adicionar à Tela de Início** (iPhone).
 - 🖥️ Compartilhar a tela só funciona no navegador do computador (celulares não deixam).
-- 🔗 Com o **link fixo** ligado, mande o **link do site** (Configurações → Servidor, abaixo do link fixo): `https://viniciusog1.github.io/vox/#…`. Ele nunca muda, sempre abre o endereço **https** atual do túnel (o microfone funciona) e, se o túnel reabrir com outro endereço, o site volta sozinho por ele e acha o novo. Para o ícone na tela inicial, abra o link com `?instalar` antes do `#` (`…/vox/?instalar#…`) e adicione por essa página. Ao trocar de endereço é preciso entrar de novo na conta (o navegador guarda o login por endereço).
-- 🪟 Ficam só no app do Windows: abrir o túnel, link fixo, retransmissão, bandeja, iniciar com o Windows e os prints do LoL Arena.
+- 🪟 Ficam só no app do Windows: bandeja, iniciar com o Windows e os prints do LoL Arena.
+
+> [!NOTE]
+> O link do site vem de uma página do GitHub Pages deste repositório. Quem publica o Vox precisa ligar uma vez: **Settings → Pages → Source: GitHub Actions** no GitHub; o workflow *Página fixa* publica a página a cada mudança no `main`.
 
 ### 🤖 App Android
 
-Um app de verdade, com ícone, que aceita o **link fixo** (igual ao do Windows):
+Um app de verdade, com ícone:
 
 1. 📥 Baixe o `Vox-<versão>.apk` da [release mais recente](https://github.com/viniciusog1/vox/releases/latest) (ou em **Actions → App Android → Artifacts**).
 2. 📲 Abra o arquivo no celular e permita **instalar apps desta fonte** quando o Android pedir.
-3. 🔗 No login, cole o **link fixo** do host (ou o endereço `https://…trycloudflare.com`) no campo **Servidor**.
+3. 🔗 Até a 1.6.1: no login, cole o **link fixo** no campo **Servidor**, uma vez. A partir da 1.7.0 o app já vem com ele.
 
 > [!NOTE]
 > - 🍎 iPhone: não há app (a Apple cobra US$ 99/ano para publicar). Use o navegador e **Adicionar à Tela de Início**.
@@ -216,7 +177,6 @@ Engrenagem ao lado do seu nome, no canto inferior esquerdo.
 | 👤 **Conta** | Foto de perfil, abrir com o Windows, manter o Vox ao lado do relógio ao fechar e sair da conta |
 | 🎨 **Aparência** | 20 temas e reduzir animações |
 | 🔔 **Notificações** | Avisar de todas as mensagens, só de menções ou nunca |
-| 🌍 **Servidor** | Abrir o túnel para os amigos, copiar o endereço e configurar o link fixo |
 
 🗑️ No rodapé: **Apagar minhas mensagens deste canal**.
 
@@ -238,13 +198,15 @@ npm start
 ```
 
 ### 🗂️ Onde fica cada coisa
-- 🖥️ `src/main/`: processo principal (janela, servidor, túnel, link fixo)
+- 🖥️ `src/main/`: processo principal do app do Windows (janela, bandeja, atualização, login mantido)
+- ☁️ `src/server/`: o servidor do Vox (`npm run server`), que roda na nuvem
 - 🎨 `src/renderer/`: a interface (`index.html`, `renderer.js`, temas, ícones, sons)
 - 🧩 `src/shared/`: regras usadas pelos dois lados e pelos testes
 - 🧪 `test/` · 🖼️ `assets/` · 🛠️ `scripts/` · 📦 `build/`
 
 - 🧪 Testes: `npm test`
 - ⬇️ Na primeira vez, o `npm start` baixa o Electron sozinho
+- 🧪 O app entra no servidor da nuvem. Para testar com um servidor local: `npm run server` em outro terminal e, no login, **Trocar de servidor** → `http://127.0.0.1:3000`
 
 ### 📦 Gerar o instalador
 
@@ -286,9 +248,8 @@ VOX_DATA_DIR=/srv/vox PORT=3000 npm run server
 
 ## 📁 Onde ficam os dados
 
-| | Desenvolvimento (`npm start`) | Instalado |
-| --- | --- | --- |
-| 📂 Pasta | pasta do projeto | `%APPDATA%\Vox` |
+Contas, mensagens e servidores ficam no **servidor** (`VOX_DATA_DIR`; na nuvem, `/var/lib/vox`, com backup diário). No PC fica só o login mantido (`sessao.json`, em `%APPDATA%\Vox`) e as preferências.
+
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -297,13 +258,12 @@ VOX_DATA_DIR=/srv/vox PORT=3000 npm run server
 | 🏠 `servers.json` | Servidores, canais, cargos e convites |
 | 👥 `friends.json` | Amizades e pedidos |
 | 🔑 `sessions.json` | Sessões para reconectar sem senha |
-| 🗝️ `sessao.json` | Login mantido neste PC, cifrado pelo Windows (a senha não é guardada) |
 | 🎵 `music-history.json` | Músicas pedidas em cada servidor (aba **Sugestões**) |
 | 🖼️ `uploads/` · `avatars/` | Imagens do chat e fotos de perfil |
 | 🔊 `soundboard.json` · `soundboard/` | Sons enviados ao soundboard de cada servidor |
 
 - 🧹 Imagens somem junto com a mensagem (7 dias, limite de 200, ou quando o autor apaga)
-- 🔐 Fechar o Vox pede login de novo na próxima abertura
+- 🗝️ O login fica mantido no PC, cifrado pelo Windows (a senha não é guardada); **Sair da conta** apaga
 - 📦 O app se chamava **Concord**: na primeira abertura, o Vox copia os dados de `%APPDATA%\Concord`
 
 ---
@@ -318,16 +278,9 @@ O seu Vox e o do host estão em versões diferentes. Instale a versão mais nova
 </details>
 
 <details>
-<summary>🔌 O Vox não abre o servidor (porta 3000 em uso)</summary>
-
-Só um Vox pode usar a porta 3000 por PC. Feche o outro (por exemplo, o de desenvolvimento) antes de abrir o instalado.
-
-</details>
-
-<details>
 <summary>📵 O chat funciona, mas a voz do amigo não conecta ("Falhou")</summary>
 
-Voz e vídeo vão direto entre os PCs. Algumas redes bloqueiam isso; para elas, o host pode ligar a **retransmissão** em Configurações → Servidor (Cloudflare, grátis até 1.000 GB por mês, ou um servidor TURN próprio). Na mesma rede, sempre funciona.
+Voz e vídeo vão direto entre os PCs. Algumas redes bloqueiam isso; para elas, quem cuida do servidor pode ligar a **retransmissão** (TURN) nas variáveis do servidor (ver *Servidor sem o app*; Cloudflare, grátis até 1.000 GB por mês). Na mesma rede, sempre funciona.
 
 </details>
 
@@ -339,9 +292,9 @@ Em Configurações → Áudio, olhe o medidor da **Sensibilidade do microfone**:
 </details>
 
 <details>
-<summary>🌍 O endereço do túnel não abre</summary>
+<summary>🌍 "Sem conexão com o servidor" no login</summary>
 
-Espere cerca de 1 minuto: o endereço novo leva esse tempo para funcionar. Se o túnel cair, o Vox abre outro com um endereço diferente — confira em Configurações → Servidor.
+Confira a internet. Se abriu **Trocar de servidor** e mexeu no endereço, apague o campo e clique em **Aplicar**: volta para o servidor padrão.
 
 </details>
 

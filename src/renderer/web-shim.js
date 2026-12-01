@@ -53,27 +53,12 @@
     reportTrayState: noop,
     onTrayToggleMic: noop,
 
-    tunnelStart: never,
-    tunnelStop: never,
-    tunnelStatus: never,
-    onTunnelStatus: noop,
-
     arenaStatus: never,
     arenaEnable: never,
     arenaCrop: never,
     arenaPreview: never,
     onArenaStatus: noop,
     onArenaShot: noop,
-
-    relayStatus: never,
-    relayConfigure: never,
-
-    addressStatus: never,
-    addressConnect: never,
-    addressDisconnect: never,
-    setAutoTunnel: never,
-    openTokenPage: noop,
-    onAddressStatus: noop,
 
     // Login mantido no navegador: o token fica no localStorage desta origem (o endereço do host).
     // O app do Windows cifra com safeStorage; aqui não há como, e "Sair da conta" apaga.

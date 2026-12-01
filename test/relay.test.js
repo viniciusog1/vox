@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const ice = require('../src/shared/ice-servers.js');
-const { createRelay } = require('../src/main/relay.js');
+const { createRelay } = require('../src/server/relay.js');
 
 test('limpa a lista de servidores: só stun/turn/turns, sem a porta 53 (o navegador bloqueia)', () => {
   const cf = {
@@ -144,6 +144,7 @@ test('renderer usa a lista do host, mostra a rota e o host só manda para quem e
   assert.match(js, /retransmitido/);
   const server = src('server', 'vox-server.js');
   assert.match(server.slice(server.indexOf('function signIn'), server.indexOf('function signIn') + 600), /sendIceServers\(socket\)/);
-  // Trocar a retransmissão nas Configurações do Windows reenvia a lista a quem está conectado.
-  assert.match(src('main', 'main.js'), /vox\.sendIceServers\(\)/);
+  // A retransmissão é configurada no servidor (variáveis de ambiente), não no app do Windows.
+  assert.match(src('server', 'cli.js'), /VOX_CF_TURN_KEY_ID/);
+  assert.doesNotMatch(src('main', 'main.js'), /createRelay|createVoxServer/);
 });

@@ -1,10 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
 const addr = require('../src/shared/fixed-address.js');
-const { createAddressPublisher } = require('../src/main/address-publisher.js');
 
 const ID = 'aa11bb22cc33dd44ee55ff6677889900';
 
@@ -62,121 +58,6 @@ test('formato do token e Gist do Vox na lista', () => {
 });
 
 // GitHub falso: guarda as chamadas e responde como a API.
-function fakeGitHub({ existing = null, userStatus = 200, scopes = 'gist, repo', patchStatus = 200 } = {}) {
-  const calls = [];
-  let content = null;
-  const fetchImpl = async (url, opts) => {
-    const body = opts.body ? JSON.parse(opts.body) : null;
-    calls.push({ method: opts.method, url, auth: opts.headers.Authorization, body });
-    const reply = (status, data, headers = {}) => ({
-      status, ok: status >= 200 && status < 300,
-      json: async () => data,
-      headers: { get: (k) => headers[k.toLowerCase()] ?? null }
-    });
-    if (url.endsWith('/user')) return reply(userStatus, { login: 'vinicius' }, { 'x-oauth-scopes': scopes });
-    if (url.includes('/gists?')) return reply(200, existing ? [existing] : []);
-    if (opts.method === 'POST') { content = body.files['vox-endereco.json'].content; return reply(201, { id: ID, owner: { login: 'vinicius' } }); }
-    if (opts.method === 'PATCH') {
-      if (patchStatus === 200) content = body.files['vox-endereco.json'].content;
-      return reply(patchStatus, { id: ID, owner: { login: 'vinicius' } });
-    }
-    return reply(404, {});
-  };
-  return { fetchImpl, calls, content: () => content };
-}
-
-function makePublisher(gh) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vox-link-'));
-  const file = path.join(dir, 'link-fixo.json');
-  const statuses = [];
-  const pub = createAddressPublisher({
-    file,
-    fetchImpl: gh.fetchImpl,
-    encrypt: (t) => 'cifrado:' + Buffer.from(t).toString('base64'),
-    decrypt: (s) => Buffer.from(s.replace('cifrado:', ''), 'base64').toString(),
-    onStatus: (s) => statuses.push(s),
-    now: () => 1000
-  });
-  return { pub, file, statuses };
-}
-
-const TOKEN = 'ghp_' + 'x'.repeat(36);
-
-test('conectar cria um Gist secreto, liga o túnel automático e não grava o token em texto', async () => {
-  const gh = fakeGitHub();
-  const { pub, file } = makePublisher(gh);
-  const s = await pub.connect(TOKEN, 'https://um.trycloudflare.com');
-  assert.equal(s.connected, true);
-  assert.equal(s.link, `https://gist.github.com/vinicius/${ID}`);
-  assert.equal(s.autoTunnel, true);
-  const post = gh.calls.find((c) => c.method === 'POST');
-  assert.equal(post.body.public, false);
-  assert.equal(addr.readPayloadText(gh.content()), 'https://um.trycloudflare.com');
-  assert.equal(post.auth, 'Bearer ' + TOKEN);
-  const saved = fs.readFileSync(file, 'utf8');
-  assert.ok(!saved.includes(TOKEN));
-  pub.stop();
-});
-
-test('conectar de novo reaproveita o Gist do Vox (o link não muda)', async () => {
-  const gh = fakeGitHub({ existing: { id: ID, files: { 'vox-endereco.json': {} } } });
-  const { pub } = makePublisher(gh);
-  await pub.connect(TOKEN, null);
-  assert.ok(!gh.calls.some((c) => c.method === 'POST'));
-  assert.ok(gh.calls.some((c) => c.method === 'PATCH' && c.url.endsWith(`/gists/${ID}`)));
-  pub.stop();
-});
-
-test('token inválido, sem permissão gist ou com formato errado é recusado', async () => {
-  await assert.rejects(makePublisher(fakeGitHub()).pub.connect('senha', null), /token do GitHub/);
-  await assert.rejects(makePublisher(fakeGitHub({ userStatus: 401 })).pub.connect(TOKEN, null), /venceu/);
-  await assert.rejects(makePublisher(fakeGitHub({ scopes: 'repo' })).pub.connect(TOKEN, null), /permissão "gist"/);
-});
-
-test('cada endereço novo do túnel vai para o Gist; o mesmo endereço não regrava', async () => {
-  const gh = fakeGitHub();
-  const { pub } = makePublisher(gh);
-  await pub.connect(TOKEN, null);
-  const patches = () => gh.calls.filter((c) => c.method === 'PATCH').length;
-  await pub.publish('https://dois.trycloudflare.com');
-  assert.equal(addr.readPayloadText(gh.content()), 'https://dois.trycloudflare.com');
-  assert.equal(pub.status().publish.state, 'ok');
-  const before = patches();
-  await pub.publish('https://dois.trycloudflare.com');
-  assert.equal(patches(), before);
-  await pub.publish('https://tres.trycloudflare.com');
-  assert.equal(addr.readPayloadText(gh.content()), 'https://tres.trycloudflare.com');
-  pub.stop();
-});
-
-test('token vencido ao gravar vira erro com aviso; desconectar apaga o token', async () => {
-  const gh = fakeGitHub();
-  const { pub, file } = makePublisher(gh);
-  await pub.connect(TOKEN, null);
-  const failing = fakeGitHub({ patchStatus: 401 });
-  // Troca só a resposta do PATCH: recria com o mesmo arquivo de configuração.
-  const pub2 = createAddressPublisher({
-    file, fetchImpl: failing.fetchImpl,
-    encrypt: (t) => t, decrypt: (s) => Buffer.from(s.replace('cifrado:', ''), 'base64').toString()
-  });
-  await pub2.publish('https://quatro.trycloudflare.com');
-  assert.equal(pub2.status().publish.state, 'error');
-  assert.match(pub2.status().publish.message, /venceu/);
-  const s = pub2.disconnect();
-  assert.equal(s.connected, false);
-  assert.ok(!JSON.parse(fs.readFileSync(file, 'utf8')).token);
-  pub.stop(); pub2.stop();
-});
-
-test('sem link conectado, publicar não chama o GitHub', async () => {
-  const gh = fakeGitHub();
-  const { pub } = makePublisher(gh);
-  await pub.publish('https://cinco.trycloudflare.com');
-  assert.equal(gh.calls.length, 0);
-  assert.equal(pub.status().connected, false);
-  assert.equal(pub.setAutoTunnel(true).autoTunnel, true);
-});
-
 test('link do site: página fixa com o Gist depois do #', () => {
   assert.equal(addr.SITE_PAGE, 'https://viniciusog1.github.io/vox/');
   assert.equal(addr.siteLink('viniciusog1', 'e93e05ed683540098fb31ad6862aa632'),
@@ -208,4 +89,34 @@ test('mesmo servidor: compara só a origem, sem barra nem maiúsculas', () => {
   assert.equal(addr.sameServer('https://ABC.trycloudflare.com/', 'https://abc.trycloudflare.com'), true);
   assert.equal(addr.sameServer('https://abc.trycloudflare.com', 'https://xyz.trycloudflare.com'), false);
   assert.equal(addr.sameServer('', ''), false);
+});
+
+test('padrão do app: link fixo do servidor da nuvem, que leva à página do site', () => {
+  const ref = addr.parseGistRef(addr.DEFAULT_LINK);
+  assert.ok(ref);
+  assert.equal(addr.gistLink(ref.owner, ref.id), addr.DEFAULT_LINK);
+  assert.equal(addr.siteLink(ref.owner, ref.id), 'https://viniciusog1.github.io/vox/#viniciusog1/e93e05ed683540098fb31ad6862aa632');
+});
+
+test('endereço deste computador (o antigo servidor embutido no app)', () => {
+  for (const s of ['http://127.0.0.1:3000', 'http://localhost:3000/', '127.0.0.1:3000', 'http://127.0.0.1', ' https://LOCALHOST:8443 ']) {
+    assert.equal(addr.isLocalAddress(s), true, s);
+  }
+  for (const s of [null, '', addr.DEFAULT_LINK, 'https://163-176-78-237.sslip.io', 'http://192.168.0.10:3000', 'http://127.0.0.1.nip.io']) {
+    assert.equal(addr.isLocalAddress(s), false, String(s));
+  }
+});
+
+test('o app usa o link fixo como padrão e não tem mais a aba Servidor nem o servidor embutido', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const src = (...p) => fs.readFileSync(path.join(__dirname, '..', 'src', ...p), 'utf8');
+  const js = src('renderer', 'renderer.js');
+  assert.match(js, /DEFAULT_SERVER = IS_WEB \? location\.origin : VoxAddress\.DEFAULT_LINK/);
+  assert.match(js, /isLocalAddress\(localStorage\.getItem\('vox-server-url'\)\)/);
+  const html = src('renderer', 'index.html');
+  assert.doesNotMatch(html, /settings-tab-servidor|tunnel-toggle|address-token|relay-mode/);
+  assert.match(html, /<details id="server-advanced"/);
+  const main = src('main', 'main.js');
+  assert.doesNotMatch(main, /createVoxServer|createTunnel|createAddressPublisher|listen\(3000/);
 });

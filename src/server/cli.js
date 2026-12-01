@@ -10,7 +10,7 @@
 const path = require('path');
 const fs = require('fs');
 const { createVoxServer } = require('./vox-server');
-const { createRelay } = require('../main/relay');
+const { createRelay } = require('./relay');
 
 const ROOT_DIR = path.join(__dirname, '..', '..');
 const dataDir = path.resolve(process.env.VOX_DATA_DIR || path.join(process.cwd(), 'dados'));

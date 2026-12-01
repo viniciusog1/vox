@@ -564,19 +564,7 @@
   .tunnel-state { font-size: 12px; color: var(--muted); }
   .tunnel-state[data-state="on"] { color: var(--ok-text); }
   .tunnel-state[data-state="error"] { color: var(--danger-text); }
-  #tunnel-url, .tunnel-input {
-    flex: 1; min-width: 0; height: 38px; padding: 0 10px; border-radius: 8px;
-    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;
-  }
   .tunnel-row .btn-secondary:disabled { opacity: .5; cursor: default; }
-  .address-steps { margin: 8px 0 4px 20px; font-size: 12px; color: var(--muted); line-height: 1.7; }
-  .address-steps b { color: var(--text); }
-  .link-btn {
-    border: none; background: none; padding: 0; font: inherit; color: var(--link);
-    text-decoration: underline; cursor: pointer;
-  }
-  .address-disconnect { margin-left: auto; font-size: 12px; }
-  .address-error { font-size: 12px; color: var(--danger-text); min-height: 14px; }
 
   /* ================= PARTICIPANTES ================= */
   #members {
@@ -672,6 +660,11 @@
   /* ================= SERVIDOR ================= */
   .server-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
   .server-box label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .server-advanced { margin-top: 8px; }
+  .server-advanced summary { font-size: 11px; color: var(--muted); cursor: pointer; width: fit-content; }
+  .server-advanced summary:hover { color: var(--text); }
+  .server-advanced[open] summary { margin-bottom: 8px; }
+  .server-box .server-status { margin-top: 0; }
   .server-row { display: flex; gap: 8px; }
   .server-row input {
     flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 8px;
@@ -1452,15 +1445,18 @@
       <button class="submit-btn" id="btn-register">Criar conta</button>
     </div>
 
-    <p id="web-insecure" class="server-hint web-insecure hidden">Este endereço não é seguro (http): o navegador bloqueia microfone e câmera. Use o endereço https do host (o link "Abrir para amigos").</p>
+    <p id="web-insecure" class="server-hint web-insecure hidden">Este endereço não é seguro (http): o navegador bloqueia microfone e câmera. Use o link do site do Vox (https).</p>
     <div class="server-box web-hidden">
-      <label for="server-url">Servidor</label>
-      <div class="server-row">
-        <input type="text" id="server-url" placeholder="http://127.0.0.1:3000 ou link fixo do host">
-        <button id="server-apply" title="Aplicar endereço do servidor">Aplicar</button>
-      </div>
       <div id="server-status" class="server-status">Conectando ao servidor...</div>
-      <p class="server-hint">Cole o link fixo que o host mandou (gist.github.com/…) uma única vez, ou o endereço do servidor.</p>
+      <details id="server-advanced" class="server-advanced">
+        <summary>Trocar de servidor</summary>
+        <label for="server-url">Servidor</label>
+        <div class="server-row">
+          <input type="text" id="server-url" placeholder="Link fixo (gist.github.com/…) ou endereço https">
+          <button id="server-apply" title="Aplicar endereço do servidor">Aplicar</button>
+        </div>
+        <p class="server-hint">Só para usar outro servidor do Vox. Deixe vazio e clique em Aplicar para voltar ao padrão.</p>
+      </details>
     </div>
   </div>
 </div>
@@ -1515,7 +1511,6 @@
       <button type="button" class="settings-tab" role="tab" id="settings-tabbtn-aparencia" aria-selected="false" aria-controls="settings-tab-aparencia" data-tab="aparencia">Aparência</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tabbtn-notificacoes" aria-selected="false" aria-controls="settings-tab-notificacoes" data-tab="notificacoes">Notificações</button>
       <button type="button" class="settings-tab" role="tab" id="settings-tabbtn-jogos" aria-selected="false" aria-controls="settings-tab-jogos" data-tab="jogos" data-desktop-only>Jogos</button>
-      <button type="button" class="settings-tab" role="tab" id="settings-tabbtn-servidor" aria-selected="false" aria-controls="settings-tab-servidor" data-tab="servidor" data-desktop-only>Servidor</button>
     </div>
 
     <div class="settings-panel hidden" id="settings-tab-notificacoes" role="tabpanel" aria-labelledby="settings-tabbtn-notificacoes">
@@ -1551,85 +1546,6 @@
         <button type="button" id="arena-preview" class="btn-secondary">Testar recorte</button>
       </div>
       <img id="arena-preview-img" class="arena-preview hidden" alt="Prévia do recorte">
-    </div>
-
-    <div class="settings-panel hidden" id="settings-tab-servidor" role="tabpanel" aria-labelledby="settings-tabbtn-servidor">
-      <p class="settings-hint">Abre um túnel gratuito da Cloudflare para seus amigos entrarem neste servidor pela internet. Só funciona no PC que hospeda o Vox. O endereço muda toda vez que o túnel é aberto.</p>
-      <div class="tunnel-row">
-        <button type="button" id="tunnel-toggle" class="btn-secondary"><i data-icon="globe" data-size="16"></i> <span>Abrir para amigos</span></button>
-        <span id="tunnel-state" class="tunnel-state">Fechado</span>
-      </div>
-      <div id="tunnel-url-row" class="tunnel-row hidden">
-        <input type="text" id="tunnel-url" readonly aria-label="Endereço para os amigos">
-        <button type="button" id="tunnel-copy" class="btn-secondary" title="Copiar endereço"><i data-icon="copy" data-size="16"></i> Copiar</button>
-      </div>
-      <p class="settings-hint">Seu amigo cola esse endereço no campo Servidor da tela de login e clica em Aplicar. Um endereço novo pode levar cerca de 1 minuto para começar a funcionar. O túnel fecha junto com o Vox; se cair sozinho, reabre com outro endereço.</p>
-      <label class="toggle-row">
-        <input type="checkbox" id="tunnel-auto">
-        <span>Abrir para amigos sempre que o Vox iniciar</span>
-      </label>
-
-      <div class="settings-section">Link fixo para os amigos</div>
-      <p class="settings-hint">Para não mandar um endereço novo toda vez, o Vox grava o endereço atual num Gist secreto do seu GitHub (grátis). Seus amigos colam o link fixo no campo Servidor uma única vez e o Vox deles acha o endereço novo sozinho.</p>
-      <div id="address-setup">
-        <ol class="address-steps">
-          <li><button type="button" id="address-token-page" class="link-btn">Criar um token no GitHub</button>: deixe marcada só a caixa <b>gist</b> e, em Expiration, escolha <b>No expiration</b>.</li>
-          <li>Copie o token gerado, cole aqui e clique em Conectar.</li>
-        </ol>
-        <div class="tunnel-row">
-          <input type="password" id="address-token" class="tunnel-input" placeholder="ghp_…" autocomplete="off" spellcheck="false" aria-label="Token do GitHub">
-          <button type="button" id="address-connect" class="btn-secondary">Conectar</button>
-        </div>
-        <div id="address-error" class="address-error"></div>
-      </div>
-      <div id="address-ready" class="hidden">
-        <div class="tunnel-row">
-          <input type="text" id="address-link" class="tunnel-input" readonly aria-label="Link fixo para os amigos">
-          <button type="button" id="address-copy" class="btn-secondary" title="Copiar link fixo"><i data-icon="copy" data-size="16"></i> Copiar</button>
-        </div>
-        <p class="settings-hint">Esse vai no campo Servidor do app do Windows e do Android. Para quem usa o navegador (inclusive iPhone), mande o link do site: ele abre sempre o endereço https atual, então o microfone funciona e o link nunca muda.</p>
-        <div class="tunnel-row">
-          <input type="text" id="address-site" class="tunnel-input" readonly aria-label="Link do site para os amigos">
-          <button type="button" id="address-site-copy" class="btn-secondary" title="Copiar link do site"><i data-icon="copy" data-size="16"></i> Copiar</button>
-        </div>
-        <div class="tunnel-row">
-          <span id="address-state" class="tunnel-state"></span>
-          <button type="button" id="address-disconnect" class="link-btn address-disconnect">Desconectar</button>
-        </div>
-      </div>
-
-      <div class="settings-section">Retransmissão para redes difíceis</div>
-      <p class="settings-hint">Algumas redes (internet móvel, operadoras com CGNAT, redes de empresa) não deixam dois PCs se ligarem direto, e a chamada fica sem som ou em "Falhou". Com a retransmissão, o áudio e o vídeo passam por um servidor TURN só nesses casos. A rota direta continua sendo a preferida.</p>
-      <div class="field">
-        <label for="relay-mode">Retransmissão</label>
-        <select id="relay-mode">
-          <option value="off">Desligada</option>
-          <option value="cloudflare">Cloudflare (grátis até 1.000 GB por mês)</option>
-          <option value="manual">Meu servidor TURN</option>
-        </select>
-      </div>
-      <div id="relay-cloudflare" class="hidden">
-        <p class="settings-hint">No painel da Cloudflare, crie uma chave em Realtime → TURN Server e cole os dois valores dela.</p>
-        <div class="tunnel-row">
-          <input type="text" id="relay-key-id" class="tunnel-input" placeholder="Turn Token ID" autocomplete="off" spellcheck="false" aria-label="Turn Token ID">
-        </div>
-        <div class="tunnel-row">
-          <input type="password" id="relay-api-token" class="tunnel-input" placeholder="API Token" autocomplete="off" spellcheck="false" aria-label="API Token da chave TURN">
-        </div>
-      </div>
-      <div id="relay-manual" class="hidden">
-        <div class="tunnel-row">
-          <input type="text" id="relay-urls" class="tunnel-input" placeholder="turn:meu.host:3478, turns:meu.host:5349" autocomplete="off" spellcheck="false" aria-label="Endereços do servidor TURN">
-        </div>
-        <div class="tunnel-row">
-          <input type="text" id="relay-username" class="tunnel-input" placeholder="Usuário" autocomplete="off" spellcheck="false" aria-label="Usuário do servidor TURN">
-          <input type="password" id="relay-credential" class="tunnel-input" placeholder="Senha" autocomplete="off" aria-label="Senha do servidor TURN">
-        </div>
-      </div>
-      <div class="tunnel-row">
-        <button type="button" id="relay-save" class="btn-secondary">Salvar</button>
-        <span id="relay-state" class="tunnel-state"></span>
-      </div>
     </div>
 
     <div class="settings-panel hidden" id="settings-tab-aparencia" role="tabpanel" aria-labelledby="settings-tabbtn-aparencia">

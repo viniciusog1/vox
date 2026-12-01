@@ -9,12 +9,19 @@ VoxIcons.hydrate();
   document.querySelectorAll('[data-app-version]').forEach((el) => { el.textContent = text; });
 })();
 
-// O campo Servidor aceita o endereço direto ou o link fixo (Gist) do host.
+// O campo Servidor (em "Trocar de servidor", no login) aceita o endereço direto ou um link fixo
+// (Gist). O padrão é o link fixo do servidor da nuvem: instalação nova entra sem colar nada.
 // O último usado fica salvo e volta ao abrir o app (connectTo troca sem recarregar a tela).
-// Na versão web (web-shim.js) a página vem do próprio host: o servidor é sempre a origem dela.
+// Na versão web (web-shim.js) a página vem do próprio servidor: o servidor é sempre a origem dela.
 // No app Android (VOX_APP) a página vem de dentro do app: escolhe o servidor como no Windows.
 const IS_WEB = !!window.VOX_WEB && !window.VOX_APP;
-const DEFAULT_SERVER = IS_WEB ? location.origin : 'http://127.0.0.1:3000';
+const DEFAULT_SERVER = IS_WEB ? location.origin : VoxAddress.DEFAULT_LINK;
+// Até a 1.6.x o app do Windows hospedava o servidor e o padrão era este PC (127.0.0.1:3000).
+// Esse servidor não existe mais: quem ficou com ele salvo passa, uma vez, para o padrão.
+if (!IS_WEB && !localStorage.getItem('vox-server-local-migrado')) {
+  if (VoxAddress.isLocalAddress(localStorage.getItem('vox-server-url'))) localStorage.removeItem('vox-server-url');
+  localStorage.setItem('vox-server-local-migrado', '1');
+}
 let SERVER_INPUT = IS_WEB ? DEFAULT_SERVER : (localStorage.getItem('vox-server-url') || DEFAULT_SERVER);
 let GIST_REF = VoxAddress.parseGistRef(SERVER_INPUT);
 // Endereço real do servidor. Com link fixo, vem do Gist e muda quando o túnel do host reabre.
@@ -64,11 +71,6 @@ const connBanner = document.getElementById('conn-banner');
 const updateBanner = document.getElementById('update-banner');
 const updateInstall = document.getElementById('update-install');
 const notifyModeSelect = document.getElementById('notify-mode');
-const tunnelToggle = document.getElementById('tunnel-toggle');
-const tunnelStateEl = document.getElementById('tunnel-state');
-const tunnelUrlRow = document.getElementById('tunnel-url-row');
-const tunnelUrlInput = document.getElementById('tunnel-url');
-const tunnelCopy = document.getElementById('tunnel-copy');
 
 const memberList = document.getElementById('member-list');
 const memberCount = document.getElementById('member-count');
@@ -556,9 +558,6 @@ function enterApp(username, token) {
   micEnabled = true;
   updateControlButtons();
   hideOverlays();
-  renderTunnel(tunnelState); // o servidor pode ter sido trocado na tela de login
-  renderAddress(addressState);
-  renderRelay(relayState);
   setTimeout(ensureArenaChannel, 0); // LoL Arena: a opção pode já estar ligada
   pendingAutoJoin = true;
 }
@@ -593,7 +592,6 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 
 /* ================= SERVIDOR ================= */
 serverUrlInput.value = SERVER_INPUT;
-if (window.VOX_APP) serverUrlInput.placeholder = 'Link fixo ou endereço https do host';
 
 function serverLabel() {
   return GIST_REF ? `Conectado pelo link fixo (${SERVER_URL})` : `Conectado: ${SERVER_URL}`;
@@ -669,7 +667,7 @@ function startFixedAddress() {
   });
 }
 
-// Endereço pronto para salvar, ou null se for inválido. Vazio = este computador.
+// Endereço pronto para salvar, ou null se for inválido. Vazio = o padrão (servidor da nuvem).
 function normalizeServer(text) {
   let url = text.trim();
   const gist = VoxAddress.parseGistRef(url);
@@ -833,7 +831,7 @@ socket.on('connect', () => {
 });
 socket.on('connect_error', () => {
   serverStatus.textContent = GIST_REF
-    ? 'Sem conexão. O host pode estar desligado ou com o túnel reabrindo; tentando de novo...'
+    ? 'Sem conexão com o servidor. Tentando de novo...'
     : 'Sem conexão. Confira o endereço do servidor.';
   serverStatus.style.color = 'var(--danger-text)';
   // O túnel do host pode ter reaberto com outro endereço: relê o link fixo.
@@ -3137,197 +3135,21 @@ avatarRemoveBtn.addEventListener('click', () => {
   if (window.confirm('Remover sua foto de perfil?')) sendAvatar(null);
 });
 
-/* ================= TÚNEL (ABRIR PARA AMIGOS) ================= */
-// Só faz sentido no PC que hospeda: o túnel aponta para o servidor deste processo.
-const isLocalServer = () => !GIST_REF && /^https?:\/\/(127\.0\.0\.1|localhost)(:3000)?$/i.test(SERVER_INPUT);
-let tunnelState = { state: 'off', url: null };
-
-function renderTunnel(s) {
-  tunnelState = s || { state: 'off', url: null };
-  const labels = {
-    off: 'Fechado',
-    downloading: `Baixando o cloudflared… ${Math.round((tunnelState.progress || 0) * 100)}%`,
-    starting: tunnelState.message || 'Abrindo…',
-    on: 'Aberto',
-    error: tunnelState.message || 'Falhou'
-  };
-  tunnelStateEl.textContent = isLocalServer() ? (labels[tunnelState.state] || '') : 'Disponível só no PC que hospeda o servidor (endereço 127.0.0.1).';
-  tunnelStateEl.dataset.state = tunnelState.state;
-  const active = ['downloading', 'starting', 'on'].includes(tunnelState.state);
-  tunnelToggle.querySelector('span').textContent = active ? 'Fechar túnel' : 'Abrir para amigos';
-  tunnelToggle.disabled = !isLocalServer();
-  tunnelUrlRow.classList.toggle('hidden', !tunnelState.url);
-  tunnelUrlInput.value = tunnelState.url || '';
-}
-
-tunnelToggle.addEventListener('click', async () => {
-  const active = ['downloading', 'starting', 'on'].includes(tunnelState.state);
-  renderTunnel(active ? await window.electronAPI.tunnelStop() : { state: 'starting', url: null });
-  if (!active) window.electronAPI.tunnelStart();
-});
-tunnelCopy.addEventListener('click', async () => {
-  if (!tunnelState.url) return;
-  try {
-    await navigator.clipboard.writeText(tunnelState.url);
-    showToast('Endereço copiado. Mande para o seu amigo.');
-  } catch (e) {
-    tunnelUrlInput.select();
-  }
-});
-window.electronAPI.onTunnelStatus(renderTunnel);
-window.electronAPI.tunnelStatus().then(renderTunnel);
-
-/* ---------- Link fixo (host): grava o endereço do túnel num Gist ---------- */
-const tunnelAuto = document.getElementById('tunnel-auto');
-const addressSetup = document.getElementById('address-setup');
-const addressReady = document.getElementById('address-ready');
-const addressToken = document.getElementById('address-token');
-const addressConnectBtn = document.getElementById('address-connect');
-const addressError = document.getElementById('address-error');
-const addressLinkInput = document.getElementById('address-link');
-const addressStateEl = document.getElementById('address-state');
-const addressSiteInput = document.getElementById('address-site');
-let addressState = null;
-
+/* ================= LINKS PARA CONVIDAR ================= */
 // Link do Gist → link da página fixa (GitHub Pages) para quem usa o navegador.
 function siteLinkOf(gistLink) {
   const ref = VoxAddress.parseGistRef(gistLink);
   return ref ? VoxAddress.siteLink(ref.owner, ref.id) : null;
 }
+// Link do site deste servidor: o do link fixo em uso, senão o padrão (servidor da nuvem).
+function inviteSiteLink() {
+  if (IS_WEB && siteRef) return VoxAddress.siteLink(siteRef.owner, siteRef.id);
+  return siteLinkOf(SERVER_INPUT) || siteLinkOf(VoxAddress.DEFAULT_LINK);
+}
 
 function formatTime(ms) {
   return new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
-
-function renderAddress(s) {
-  addressState = s || addressState;
-  if (!addressState) return;
-  const local = isLocalServer();
-  tunnelAuto.checked = !!addressState.autoTunnel;
-  tunnelAuto.disabled = !local;
-  addressSetup.classList.toggle('hidden', addressState.connected);
-  addressReady.classList.toggle('hidden', !addressState.connected);
-  addressToken.disabled = !local;
-  addressConnectBtn.disabled = !local;
-  addressLinkInput.value = addressState.link || '';
-  addressSiteInput.value = siteLinkOf(addressState.link) || '';
-  const p = addressState.publish || { state: 'idle' };
-  const labels = {
-    idle: 'Esperando o túnel abrir para gravar o endereço.',
-    publishing: 'Gravando o endereço atual no Gist…',
-    ok: p.at ? `Endereço atual gravado às ${formatTime(p.at)}.` : 'Endereço atual gravado.',
-    error: p.message || 'Não foi possível gravar o endereço.'
-  };
-  addressStateEl.textContent = labels[p.state] || '';
-  addressStateEl.dataset.state = p.state === 'ok' ? 'on' : p.state;
-}
-
-tunnelAuto.addEventListener('change', async () => {
-  renderAddress(await window.electronAPI.setAutoTunnel(tunnelAuto.checked));
-});
-document.getElementById('address-token-page').addEventListener('click', () => window.electronAPI.openTokenPage());
-async function connectAddress() {
-  addressError.textContent = '';
-  addressConnectBtn.disabled = true;
-  addressConnectBtn.textContent = 'Conectando…';
-  const res = await window.electronAPI.addressConnect(addressToken.value);
-  addressConnectBtn.textContent = 'Conectar';
-  addressConnectBtn.disabled = false;
-  if (!res.ok) {
-    addressError.textContent = res.message;
-    return;
-  }
-  addressToken.value = '';
-  renderAddress(res.status);
-  showToast('Link fixo pronto. Mande para os seus amigos uma única vez.');
-  if (res.status.autoTunnel && !['downloading', 'starting', 'on'].includes(tunnelState.state)) {
-    renderTunnel({ state: 'starting', url: null });
-    window.electronAPI.tunnelStart();
-  }
-}
-addressConnectBtn.addEventListener('click', connectAddress);
-addressToken.addEventListener('keydown', (e) => { if (e.key === 'Enter') connectAddress(); });
-document.getElementById('address-copy').addEventListener('click', async () => {
-  if (!addressState || !addressState.link) return;
-  try {
-    await navigator.clipboard.writeText(addressState.link);
-    showToast('Link fixo copiado. Seu amigo cola no campo Servidor do login.');
-  } catch (e) {
-    addressLinkInput.select();
-  }
-});
-document.getElementById('address-site-copy').addEventListener('click', async () => {
-  if (!addressSiteInput.value) return;
-  try {
-    await navigator.clipboard.writeText(addressSiteInput.value);
-    showToast('Link do site copiado. Seu amigo abre no navegador do celular ou do PC.');
-  } catch (e) {
-    addressSiteInput.select();
-  }
-});
-document.getElementById('address-disconnect').addEventListener('click', async () => {
-  if (!window.confirm('Desconectar o link fixo? O Vox para de atualizar o Gist e seus amigos voltam a precisar do endereço novo toda vez que o túnel abrir.')) return;
-  renderAddress(await window.electronAPI.addressDisconnect());
-});
-/* ---------- Retransmissão (TURN) ---------- */
-const relayMode = document.getElementById('relay-mode');
-const relayCf = document.getElementById('relay-cloudflare');
-const relayManual = document.getElementById('relay-manual');
-const relayKeyId = document.getElementById('relay-key-id');
-const relayApiToken = document.getElementById('relay-api-token');
-const relayUrls = document.getElementById('relay-urls');
-const relayUser = document.getElementById('relay-username');
-const relayPass = document.getElementById('relay-credential');
-const relaySave = document.getElementById('relay-save');
-const relayStateEl = document.getElementById('relay-state');
-let relayState = null;
-
-function showRelayFields() {
-  relayCf.classList.toggle('hidden', relayMode.value !== 'cloudflare');
-  relayManual.classList.toggle('hidden', relayMode.value !== 'manual');
-}
-
-function renderRelay(s) {
-  relayState = s || relayState;
-  if (!relayState) return;
-  const local = isLocalServer();
-  relayMode.value = relayState.mode;
-  relayKeyId.value = relayState.keyId || '';
-  relayUrls.value = relayState.urls || '';
-  relayUser.value = relayState.username || '';
-  // Os segredos ficam só no processo principal: o campo vazio mantém o que está guardado.
-  relayApiToken.placeholder = relayState.mode === 'cloudflare' ? 'Guardado (deixe vazio para manter)' : 'API Token';
-  relayPass.placeholder = relayState.mode === 'manual' ? 'Guardada (deixe vazio para manter)' : 'Senha';
-  [relayMode, relayKeyId, relayApiToken, relayUrls, relayUser, relayPass, relaySave].forEach((el) => { el.disabled = !local; });
-  showRelayFields();
-  const labels = {
-    off: 'Desligada: as chamadas usam só a rota direta.',
-    cloudflare: relayState.state === 'error' ? relayState.message : `Ligada pela Cloudflare${relayState.at ? ' (credenciais renovadas às ' + formatTime(relayState.at) + ')' : ''}.`,
-    manual: 'Ligada pelo seu servidor.'
-  };
-  relayStateEl.textContent = local ? labels[relayState.mode] || '' : 'Disponível só no PC que hospeda o servidor (endereço 127.0.0.1).';
-  relayStateEl.dataset.state = !local || relayState.mode === 'off' ? 'off' : relayState.state === 'error' ? 'error' : 'on';
-}
-
-relayMode.addEventListener('change', showRelayFields);
-relaySave.addEventListener('click', async () => {
-  relaySave.disabled = true;
-  relayStateEl.textContent = relayMode.value === 'cloudflare' ? 'Conferindo a chave na Cloudflare…' : 'Salvando…';
-  relayStateEl.dataset.state = 'starting';
-  const res = await window.electronAPI.relayConfigure({
-    mode: relayMode.value, keyId: relayKeyId.value, apiToken: relayApiToken.value,
-    urls: relayUrls.value, username: relayUser.value, credential: relayPass.value
-  });
-  relayApiToken.value = '';
-  relayPass.value = '';
-  relaySave.disabled = false;
-  renderRelay(res.status);
-  if (!res.ok) {
-    relayStateEl.textContent = res.message;
-    relayStateEl.dataset.state = 'error';
-  }
-});
-window.electronAPI.relayStatus().then(renderRelay);
 
 /* ---------- LoL Arena (teste temporário): prints do dano da rodada ---------- */
 const arenaEnabled = document.getElementById('arena-enabled');
@@ -3392,8 +3214,6 @@ window.electronAPI.onArenaShot(async (shot) => {
 window.electronAPI.onArenaStatus(renderArena);
 window.electronAPI.arenaStatus().then((s) => { renderArena(s); ensureArenaChannel(); });
 
-window.electronAPI.onAddressStatus(renderAddress);
-window.electronAPI.addressStatus().then(renderAddress);
 
 /* ================= ATUALIZAÇÃO AUTOMÁTICA ================= */
 // A faixa aparece na tela principal e, no login, uma cópia dela no cartão de entrada.
@@ -3437,8 +3257,6 @@ function renderUpdate(s) {
   updateInstall.classList.toggle('hidden', s.state !== 'ready');
 }
 updateInstall.addEventListener('click', () => {
-  const hosting = isLocalServer() && serverMembers.some((m) => m.online && m.username !== currentUser);
-  if (hosting && !window.confirm('Você hospeda o servidor: reiniciar desconecta todo mundo por alguns segundos. Continuar?')) return;
   window.electronAPI.installUpdate();
 });
 window.electronAPI.onUpdateStatus(renderUpdate);
@@ -4955,13 +4773,21 @@ async function inviteDialog(server) {
     if (!res.success) { showToast(res.message || 'Não foi possível criar o convite.'); return; }
     code = res.code;
   }
+  const site = inviteSiteLink();
   openFormModal({
     title: `Convidar para ${server.name}`,
-    hint: 'Mande este código para a pessoa. Ela clica em + na barra da esquerda e cola o código. Os códigos ficam em Configurações do servidor → Convites.',
-    fields: [{ name: 'code', label: 'Código de convite', value: 'VOX-' + code, readonly: true }],
+    hint: 'Quem ainda não tem o Vox abre o link do site (no navegador ou no celular) ou instala o app, que já entra no servidor sozinho. Depois de entrar, clica em + na barra da esquerda e cola o código. Os códigos ficam em Configurações do servidor → Convites.',
+    fields: [
+      { name: 'site', label: 'Link do site', value: site || '', readonly: true },
+      { name: 'code', label: 'Código de convite', value: 'VOX-' + code, readonly: true }
+    ],
     submit: 'Copiar e fechar',
     onSubmit: async () => {
-      try { await navigator.clipboard.writeText('VOX-' + code); showToast('Código copiado.'); } catch (err) {}
+      const text = site
+        ? `Entra no Vox: ${site}
+Depois clica em + e cola o código VOX-${code}`
+        : 'VOX-' + code;
+      try { await navigator.clipboard.writeText(text); showToast(site ? 'Convite copiado.' : 'Código copiado.'); } catch (err) {}
       return null;
     }
   });
