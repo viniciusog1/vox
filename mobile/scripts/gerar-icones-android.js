@@ -1,9 +1,9 @@
 // Gera os ícones e a tela de abertura do app Android a partir de assets/icon.svg,
 // por cima dos PNGs de exemplo do Capacitor (mesmos nomes e tamanhos).
 // Uso (na raiz do projeto): npx electron mobile/scripts/gerar-icones-android.js
-//   ic_launcher        ícone inteiro (quadrado arredondado roxo)
+//   ic_launcher        ícone inteiro (quadrado arredondado com o fundo do ícone)
 //   ic_launcher_round  o mesmo recortado em círculo
-//   ic_launcher_foreground  só as barras, na área segura do ícone adaptável (fundo em values/ic_launcher_background.xml)
+//   ic_launcher_foreground  só o desenho (sem o fundo), na área segura do ícone adaptável (fundo em values/ic_launcher_background.xml)
 //   splash             fundo escuro com o ícone no meio
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
@@ -31,7 +31,9 @@ function targets() {
 
 app.whenReady().then(async () => {
   const svg = fs.readFileSync(path.join(ROOT, 'assets', 'icon.svg'), 'utf8');
-  const bars = svg.replace(/<rect width="64" height="64"[^>]*\/>/, ''); // sem o quadrado roxo
+  // Cor do fundo = o quadrado de fundo do próprio ícone; "bars" é o desenho sem ele (ícone adaptável).
+  const BG = (svg.match(/<rect width="64" height="64"[^>]*fill="(#[0-9a-fA-F]{6})"/) || [])[1] || '#221D33';
+  const bars = svg.replace(/<rect width="64" height="64"[^>]*\/>/, ''); // sem o quadrado de fundo
   const list = targets();
   const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
   await win.loadURL('data:text/html,<!doctype html><body></body>');
@@ -51,7 +53,7 @@ app.whenReady().then(async () => {
       if (t.kind === 'ic_launcher') g.drawImage(full, 0, 0, s, s);
       else if (t.kind === 'ic_launcher_round') {
         g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, Math.PI * 2); g.clip();
-        g.fillStyle = '#7c4dff'; g.fillRect(0, 0, s, s);
+        g.fillStyle = ${JSON.stringify(BG)}; g.fillRect(0, 0, s, s);
         g.drawImage(bars, s * 0.12, s * 0.12, s * 0.76, s * 0.76);
       } else if (t.kind === 'ic_launcher_foreground') {
         const d = s * 0.62; // dentro do círculo seguro de 66 dp em 108 dp
@@ -66,7 +68,11 @@ app.whenReady().then(async () => {
   })()`);
   list.forEach((t, i) => fs.writeFileSync(t.file, Buffer.from(out[i], 'base64')));
   fs.writeFileSync(path.join(RES, 'values', 'ic_launcher_background.xml'),
-    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#7C4DFF</color>\n</resources>\n');
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">${BG.toUpperCase()}</color>
+</resources>
+`);
   console.log(`${list.length} imagens geradas em ${path.relative(ROOT, RES)}`);
   app.quit();
 }).catch((err) => {
