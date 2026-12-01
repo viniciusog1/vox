@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ícone da notificação de chamada: as barras do equalizador do Vox, numa cor só (o Android pinta). -->
+<!-- Ícone da notificação de chamada: os furos acesos do alto-falante do Vox (o V), numa cor só (o Android pinta). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
     <path android:fillColor="#FFFFFFFF"
-        android:pathData="M3,4h3v16h-3z M8,8h3v12h-3z M13,12h3v8h-3z M18,4h3v16h-3z" />
+        android:pathData="M2.4,5a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0 M16.4,5a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0 M5.9,12a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0 M12.9,12a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0 M9.4,19a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0" />
 </vector>

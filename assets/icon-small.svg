@@ -1,12 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Versão para 16–24 px: três barras grossas, para o V não embolar -->
-  <rect width="64" height="64" rx="14" fill="#7c4dff"/>
-  <g fill="#ffffff">
-    <rect x="8" y="20" width="12" height="36" rx="5"/>
-    <rect x="26" y="38" width="12" height="18" rx="5"/>
-    <rect x="44" y="20" width="12" height="36" rx="5"/>
+  <!-- Versão para 16–24 px: só os 5 furos do V, grossos, e 3 furos apagados que lembram a grade -->
+  <rect width="64" height="64" rx="14" fill="#221D33"/>
+  <g fill="#4A4266">
+    <circle cx="32" cy="14" r="4.5"/>
+    <circle cx="14" cy="49" r="4.5"/>
+    <circle cx="50" cy="49" r="4.5"/>
   </g>
-  <rect x="8" y="8" width="12" height="16" rx="5" fill="#ff6bcb"/>
-  <rect x="26" y="26" width="12" height="16" rx="5" fill="#3de0ff"/>
-  <rect x="44" y="8" width="12" height="16" rx="5" fill="#ff6bcb"/>
+  <g fill="#FF7A59">
+    <circle cx="14" cy="14" r="8.5"/>
+    <circle cx="50" cy="14" r="8.5"/>
+    <circle cx="23" cy="31" r="8.5"/>
+    <circle cx="41" cy="31" r="8.5"/>
+    <circle cx="32" cy="49" r="8.5"/>
+  </g>
 </svg>
