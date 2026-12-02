@@ -68,4 +68,4 @@ Depois que o usuário criar, confira com `estado-pr.js --branch <nome>` e use o 
 ## Depois do merge
 
 - Mexeu em `src/server`, `src/shared`, `src/renderer`, `assets` ou `package.json`? A nuvem precisa do código novo: `vox-producao`.
-- Release só quando o usuário pedir: `vox-release`.
+- Release só quando o usuário pedir: `vox-release`. Se a release vier logo depois, suba a versão já neste PR; nunca abra um PR só para a versão (o usuário não quer).

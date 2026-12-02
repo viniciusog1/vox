@@ -10,7 +10,7 @@ O usuário publica a release ele mesmo no GitHub. **Não abra o navegador** (nem
 ## Antes
 
 1. Tudo o que entra precisa estar **juntado na `main`** (PRs merged). Trabalhe num worktree com `git checkout --detach origin/main` atualizado (a pasta principal `Documents\vox` pode ter trabalho de outra sessão).
-2. Versão: `package.json` (`npm version <x.y.z> --no-git-tag-version`). Se a versão subiu num PR, ela já veio na `main`; senão, a mudança de versão entra por PR (`vox-pr`) antes da release.
+2. Versão: `package.json` (`npm version <x.y.z> --no-git-tag-version`). **Não abra um PR só para a versão** (o usuário não quer, 2026-12-02): de preferência ela sobe no próprio PR da funcionalidade; se a `main` ainda está na versão antiga, faça um commit só com `package.json`, `package-lock.json` e a linha de versão da seção 9 do AGENTS.md e mande direto para a `main` (`git push origin HEAD:main`, que precisa avançar sem merge). Nada além da versão vai por esse caminho.
    - Correção: patch (1.7.0 → 1.7.1). Recurso ou mudança de comportamento: minor (1.7.x → 1.8.0).
    - Mudou evento ou payload de forma incompatível? Suba também `PROTOCOL_VERSION` (`src/shared/protocol.js`) e avise nas notas que todos precisam atualizar.
 3. `npm test` passando.
@@ -66,4 +66,4 @@ bash .claude/skills/vox-release/scripts/conferir-publicada.sh
 
 Confere que a mais recente é a nova, que o `latest.yml` publicado é o deste build e que `.exe`, `.blockmap` e o APK baixam. Se faltar o `latest.yml`, peça para editar a release e anexar (até lá o atualizador de todos dá 404).
 
-Em seguida, se a release mexeu em `src/server`, `src/shared`, `src/renderer` ou `assets`, atualize a nuvem com `vox-producao` (a nuvem entrega o site). Por último, atualize a seção 9 do AGENTS.md (versão, instaladores gerados) num PR.
+Atualize a seção 9 do AGENTS.md no mesmo commit da versão (não em PR separado). Em seguida, se a release mexeu em `src/server`, `src/shared`, `src/renderer` ou `assets`, atualize a nuvem com `vox-producao` (a nuvem entrega o site). 
