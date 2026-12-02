@@ -198,6 +198,12 @@ const AUDIO_EXPR = `(async () => {
     console.error('Falhou: ' + e.message);
     code = 1;
   } finally {
+    if (KEEP) {
+      // Fica vivo para os processos filhos não fecharem junto; Ctrl+C (ou matar este processo) encerra.
+      console.log('--manter: este processo fica aberto segurando o teste. Rode-o em segundo plano.');
+      setInterval(() => {}, 60000);
+      return;
+    }
     await cleanup();
     process.exit(code);
   }

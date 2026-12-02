@@ -4541,6 +4541,13 @@ function renderSidebar() {
           onClick: () => (type === 'voice' ? joinVoice(c.id) : joinText(c.id))
         });
         if (c.ttlMinutes > 0) item.title = `As mensagens deste canal somem em ${c.ttlMinutes} minutos.`;
+        if (c.private) {
+          item.classList.add('private');
+          const lock = VoxIcons.icon('lock', 12);
+          lock.classList.add('channel-lock');
+          item.querySelector('.channel-name').after(lock);
+          item.title = 'Canal privado: só quem foi liberado vê.';
+        }
         channelScroll.appendChild(item);
       });
     }
@@ -4817,6 +4824,17 @@ function createChannelDialog(type) {
     title: type === 'text' ? 'Criar canal de texto' : 'Criar canal de voz',
     fields: [{ name: 'name', label: 'Nome do canal', placeholder: type === 'text' ? 'ex.: avisos' : 'ex.: Sala de jogos', maxlength: 32 }],
     submit: 'Criar',
+    extra: {
+      label: 'Criar privado',
+      onClick: async () => {
+        const name = (formFields.querySelector('input[name="name"]') || {}).value || '';
+        const res = await request('channel-create', { serverId: server.id, type, name, private: true, allowed: [] });
+        if (!res.success) { formError.textContent = res.message || 'Não foi possível criar.'; return false; }
+        if (type === 'text') openChannelWhenReady(res.channelId);
+        setTimeout(() => channelAccessDialog(res.channelId), 300); // escolher quem vê
+        return true;
+      }
+    },
     onSubmit: async ({ name }) => {
       const res = await request('channel-create', { serverId: server.id, type, name });
       if (!res.success) return res.message;
@@ -4824,6 +4842,51 @@ function createChannelDialog(type) {
       return null;
     }
   });
+}
+
+// Quem pode ver um canal: privado ou aberto e, se privado, quais membros comuns (dono e
+// administradores sempre veem). Quem perde o acesso sai do canal na hora.
+function channelAccessDialog(room, tries = 0) {
+  const info = channelInfo(room);
+  if (!info) { if (tries < 10) setTimeout(() => channelAccessDialog(room, tries + 1), 300); return; }
+  const { server, channel } = info;
+  const managers = new Set([server.owner, ...server.admins]);
+  const others = server.members.filter((m) => !managers.has(m)).sort((a, b) => a.localeCompare(b));
+  const allowed = new Set(channel.allowed || []);
+  openFormModal({
+    title: 'Quem pode ver ' + roomDisplayName(room),
+    hint: 'Canal privado: só aparece para quem você marcar, além do dono e dos administradores.',
+    submit: 'Salvar',
+    onSubmit: async () => {
+      const priv = privBox.checked;
+      const list = [...formFields.querySelectorAll('input[data-member]')].filter((i) => i.checked).map((i) => i.dataset.member);
+      const res = await request('channel-access', { channelId: room, private: priv, allowed: list });
+      return res.success ? null : res.message;
+    }
+  });
+  const row = (label, checked, attrs = {}) => {
+    const l = document.createElement('label');
+    l.className = 'toggle-row access-row';
+    const i = document.createElement('input');
+    i.type = 'checkbox';
+    i.checked = checked;
+    Object.entries(attrs).forEach(([k, v]) => { i.dataset[k] = v; });
+    const t = document.createElement('span');
+    t.textContent = label;
+    l.append(i, t);
+    formFields.appendChild(l);
+    return i;
+  };
+  const privBox = row('Canal privado', !!channel.private);
+  const fixed = document.createElement('p');
+  fixed.className = 'settings-hint';
+  fixed.textContent = 'Sempre veem: ' + [...managers].filter((m) => server.members.includes(m) || m === server.owner).join(', ') + '.';
+  formFields.appendChild(fixed);
+  const boxes = others.map((m) => row(m, allowed.has(m), { member: m }));
+  if (!others.length) fixed.textContent += ' Não há outros membros no servidor.';
+  const sync = () => boxes.forEach((b) => { b.disabled = !privBox.checked; b.parentElement.classList.toggle('disabled', !privBox.checked); });
+  privBox.addEventListener('change', sync);
+  sync();
 }
 
 let pendingChannelOpen = null;
@@ -4862,6 +4925,12 @@ function editChannel(room) {
       return res.success ? null : res.message;
     }
   });
+  const access = document.createElement('button');
+  access.type = 'button';
+  access.className = 'btn-secondary access-open';
+  access.textContent = channel.private ? 'Quem pode ver (privado)' : 'Tornar privado / quem pode ver';
+  access.addEventListener('click', () => { closeFormModal(); channelAccessDialog(room); });
+  formFields.appendChild(access);
 }
 
 /* ---------- Configurações do servidor ---------- */
