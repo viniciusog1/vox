@@ -360,3 +360,39 @@ test('ensureLegacyAutoJoin marca a casa gravada antes da regra, uma vez só', ()
   assert.equal(S.ensureLegacyAutoJoin(db), false);
   assert.equal(S.ensureLegacyAutoJoin(S.emptyDb()), false);
 });
+test('canal privado: só dono, administradores e liberados veem e entram', () => {
+  const { db, server, deps } = setup();
+  const r = S.createChannel(db, server.id, 'ana', 'text', 'segredo', deps, { private: true, allowed: ['caio', 'caio', 'bia', 'estranho'] });
+  assert.ok(r.ok);
+  assert.deepEqual(r.channel.allowed, ['caio']); // sem repetir, sem admin, só membros
+  for (const [u, can] of [['ana', true], ['bia', true], ['caio', true], ['duda', false], ['estranho', false]]) {
+    assert.equal(S.canAccessChannel(server, r.channel, u), can, u);
+  }
+  assert.deepEqual(S.channelAudience(server, r.channel).sort(), ['ana', 'bia', 'caio']);
+  const ids = (u) => S.publicServer(server, u).channels.map((c) => c.id);
+  assert.ok(ids('caio').includes(r.channel.id));
+  assert.ok(!ids('duda').includes(r.channel.id)); // invisível para quem não pode
+  assert.deepEqual(S.publicServer(server, 'ana').channels.find((c) => c.id === r.channel.id).allowed, ['caio']);
+  assert.equal(S.publicServer(server, 'caio').channels.find((c) => c.id === r.channel.id).allowed, undefined);
+});
+
+test('mudar quem vê o canal: só quem administra; devolve quem perdeu o acesso', () => {
+  const { db, server, deps } = setup();
+  const voz = S.createChannel(db, server.id, 'ana', 'voice', 'Reunião', deps).channel;
+  assert.equal(S.setChannelAccess(db, voz.id, 'caio', { private: true, allowed: [] }).ok, false);
+  const r = S.setChannelAccess(db, voz.id, 'bia', { private: true, allowed: ['duda'] });
+  assert.ok(r.ok);
+  assert.deepEqual(r.removed, ['caio']);
+  assert.equal(S.canAccessChannel(server, voz, 'duda'), true);
+  const back = S.setChannelAccess(db, voz.id, 'ana', { private: false });
+  assert.deepEqual(back.removed, []);
+  assert.equal(voz.private, undefined);
+  assert.equal(S.canAccessChannel(server, voz, 'caio'), true);
+});
+
+test('o servidor mantém pelo menos um canal de texto aberto a todos', () => {
+  const { db, server } = setup();
+  const geral = server.channels.find((c) => c.type === 'text');
+  assert.equal(S.setChannelAccess(db, geral.id, 'ana', { private: true, allowed: [] }).ok, false);
+  assert.equal(S.deleteChannel(db, geral.id, 'ana').ok, false);
+});

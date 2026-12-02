@@ -82,6 +82,17 @@
 
   const isManager = (server, user) => ['owner', 'admin'].includes(roleOf(server, user));
 
+  // Canal privado: só o dono, os administradores e as pessoas da lista "allowed" veem e entram.
+  function canAccessChannel(server, channel, user) {
+    if (!server || !channel || !server.members.includes(user)) return false;
+    if (!channel.private) return true;
+    return isManager(server, user) || (Array.isArray(channel.allowed) && channel.allowed.includes(user));
+  }
+  const channelAudience = (server, channel) => server.members.filter((m) => canAccessChannel(server, channel, m));
+  // Lista de pessoas liberadas: só membros comuns (dono e administradores já veem), sem repetir.
+  const cleanAllowed = (server, list) => [...new Set((Array.isArray(list) ? list : []).map(String))]
+    .filter((u) => server.members.includes(u) && !isManager(server, u));
+
   function serversOf(db, user) {
     return Object.values(db.servers).filter((s) => s.members.includes(user));
   }
@@ -131,7 +142,7 @@
     return { ok: true, server };
   }
 
-  function createChannel(db, serverId, user, type, name, { rand }) {
+  function createChannel(db, serverId, user, type, name, { rand }, access = {}) {
     const server = db.servers[serverId];
     if (!isManager(server, user)) return fail('Só o dono e os administradores podem criar canais.');
     if (type !== 'text' && type !== 'voice') return fail('Tipo de canal inválido.');
@@ -139,6 +150,7 @@
     const n = cleanName(name, MAX_CHANNEL_NAME);
     if (!n) return fail(`O nome do canal deve ter de 1 a ${MAX_CHANNEL_NAME} caracteres.`);
     const channel = { id: newChannelId(rand), name: type === 'text' ? n.toLowerCase().replace(/ /g, '-') : n, type };
+    if (access.private) { channel.private = true; channel.allowed = cleanAllowed(server, access.allowed); }
     server.channels.push(channel);
     return { ok: true, server, channel };
   }
@@ -152,13 +164,28 @@
     return { ok: true, ...found };
   }
 
+  // Torna o canal privado (com quem pode ver) ou aberto de novo. Devolve quem perdeu o acesso.
+  function setChannelAccess(db, channelId, user, { private: priv, allowed } = {}) {
+    const found = findChannel(db, channelId);
+    if (!found || !isManager(found.server, user)) return fail('Só o dono e os administradores podem mudar quem vê o canal.');
+    const { server, channel } = found;
+    if (priv && !channel.private && channel.type === 'text' && server.channels.filter((c) => c.type === 'text' && !c.private).length === 1) {
+      return fail('O servidor precisa de pelo menos um canal de texto aberto a todos.');
+    }
+    const before = channelAudience(server, channel);
+    if (priv) { channel.private = true; channel.allowed = cleanAllowed(server, allowed); }
+    else { delete channel.private; delete channel.allowed; }
+    const after = channelAudience(server, channel);
+    return { ok: true, server, channel, removed: before.filter((u) => !after.includes(u)) };
+  }
+
   // O servidor precisa manter ao menos um canal de texto.
   function deleteChannel(db, channelId, user) {
     const found = findChannel(db, channelId);
     if (!found || !isManager(found.server, user)) return fail('Só o dono e os administradores podem apagar canais.');
     const { server, channel } = found;
-    if (channel.type === 'text' && server.channels.filter((c) => c.type === 'text').length === 1) {
-      return fail('O servidor precisa de pelo menos um canal de texto.');
+    if (channel.type === 'text' && !channel.private && server.channels.filter((c) => c.type === 'text' && !c.private).length === 1) {
+      return fail('O servidor precisa de pelo menos um canal de texto aberto a todos.');
     }
     server.channels = server.channels.filter((c) => c.id !== channelId);
     return { ok: true, server, channel };
@@ -261,7 +288,13 @@
       owner: server.owner,
       admins: server.admins.slice(),
       members: server.members.slice(),
-      channels: server.channels.map((c) => ({ ...c })),
+      // Canais privados só aparecem para quem pode vê-los; a lista de liberados, só para quem administra.
+      channels: server.channels.filter((c) => canAccessChannel(server, c, viewer)).map((c) => {
+        const out = { ...c, allowed: undefined };
+        if (c.private && manager) out.allowed = (c.allowed || []).slice();
+        if (out.allowed === undefined) delete out.allowed;
+        return out;
+      }),
       role: roleOf(server, viewer),
       invites: manager ? Object.entries(server.invites).map(([code, v]) => ({ code, by: v.by, at: v.at })) : []
     };
@@ -270,6 +303,7 @@
   const api = {
     MAX_SERVER_NAME, MAX_CHANNEL_NAME, MAX_CHANNELS, MAX_INVITES, INVITE_ALPHABET, LEGACY_ID,
     cleanName, emptyDb, migrateLegacy, ensureLegacyAutoJoin, joinAutoServers, roleOf, isManager, serversOf, findChannel,
+    canAccessChannel, channelAudience, setChannelAccess,
     createServer, renameServer, deleteServer, createChannel, renameChannel, deleteChannel,
     createInvite, revokeInvite, normalizeCode, findInvite, joinByInvite, leaveServer,
     kickMember, setAdmin, transferOwnership, publicServer

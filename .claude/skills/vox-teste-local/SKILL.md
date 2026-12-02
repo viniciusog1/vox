@@ -18,7 +18,7 @@ node .claude/skills/vox-teste-local/scripts/chamada.js --modo app-site
 - `--modo`: `app-site` (padrão, app desktop ↔ site), `app-app`, `site-site`, `app` ou `site` (um cliente só: confere entrar e conectar).
 - `--espera 8`: segundos na voz antes de medir.
 - `--mudo 1`: o cliente 1 aperta o mudo do Vox. Use para provar que o teste acusa falha (deve sair `NÃO` para quem ouve o mudo).
-- `--manter`: não fecha nada; imprime a pasta e as portas CDP para você mexer à mão. Feche e apague depois.
+- `--manter`: não fecha nada; imprime a pasta e as portas CDP para você mexer à mão. O script fica rodando (os clientes fecham se ele sair): rode em segundo plano e, no fim, mate o script, os processos com `vox-teste-` na linha de comando e apague a pasta.
 - `--porta 3105`: porta do servidor temporário.
 
 Saída: JSON com cada cliente (microfone, `<audio>` tocando, aviso de bloqueio, estado das conexões) e uma linha por par `A ouve B: sim/NÃO`. Código de saída 0 só se todos se ouvem. "Ouve" = conexão `connected` **e** bytes e energia de áudio novos chegando entre duas leituras com 3 s de intervalo.

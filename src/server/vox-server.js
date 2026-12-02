@@ -99,20 +99,20 @@ function createVoxServer({ dataDir, rootDir, relay, log }) {
   // Quem pode ver uma sala: membros do servidor do canal, ou as duas pessoas da conversa/chamada direta.
   function roomAudience(room) {
     const found = srv.findChannel(serversDb, room);
-    if (found) return found.server.members;
+    if (found) return srv.channelAudience(found.server, found.channel);
     return fr.pairOf(room, fr.DM_PREFIX) || fr.pairOf(room, fr.CALL_PREFIX) || [];
   }
   const canSeeRoom = (room, user) => !!room && roomAudience(room).includes(user);
 
   function canUseText(room, user) {
     const found = srv.findChannel(serversDb, room);
-    if (found) return found.channel.type === 'text' && found.server.members.includes(user);
+    if (found) return found.channel.type === 'text' && srv.canAccessChannel(found.server, found.channel, user);
     return fr.canReadDm(room, user);
   }
 
   function canUseVoice(room, user) {
     const found = srv.findChannel(serversDb, room);
-    if (found) return found.channel.type === 'voice' && found.server.members.includes(user);
+    if (found) return found.channel.type === 'voice' && srv.canAccessChannel(found.server, found.channel, user);
     const other = fr.isCallKey(room) ? fr.otherOf(room, user) : null;
     return !!other && fr.areFriends(friendsDb, user, other);
   }
@@ -842,8 +842,8 @@ function createVoxServer({ dataDir, rootDir, relay, log }) {
       return { ok: true };
     }));
 
-    socket.on('channel-create', ({ serverId, type, name } = {}, callback) => act(callback, (user) => {
-      const r = srv.createChannel(serversDb, serverId, user, type, name, ids());
+    socket.on('channel-create', ({ serverId, type, name, private: priv, allowed } = {}, callback) => act(callback, (user) => {
+      const r = srv.createChannel(serversDb, serverId, user, type, name, ids(), { private: !!priv, allowed });
       if (r.ok) { saveServers(); notifyMembers(r.server); r.reply = { channelId: r.channel.id }; }
       return r;
     }));
@@ -851,6 +851,17 @@ function createVoxServer({ dataDir, rootDir, relay, log }) {
     socket.on('channel-update', ({ channelId, name } = {}, callback) => act(callback, (user) => {
       const r = srv.renameChannel(serversDb, channelId, user, name);
       if (r.ok) { saveServers(); notifyMembers(r.server); }
+      return r;
+    }));
+
+    // Canal privado: quem pode ver. Quem perdeu o acesso sai da voz e do texto dele.
+    socket.on('channel-access', ({ channelId, private: priv, allowed } = {}, callback) => act(callback, (user) => {
+      const r = srv.setChannelAccess(serversDb, channelId, user, { private: !!priv, allowed });
+      if (!r.ok) return r;
+      saveServers();
+      if (r.removed.length) evictFromRooms((room, u) => room === channelId && r.removed.includes(u));
+      notifyMembers(r.server);
+      refreshVisibility();
       return r;
     }));
 
